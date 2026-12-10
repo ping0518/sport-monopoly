@@ -1745,6 +1745,7 @@ function lsGet(k){try{const v=localStorage.getItem(k);return v?JSON.parse(v):nul
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 const ME=lsGet(ME_KEY)||{cid:'p'+Math.random().toString(36).slice(2,10)+Date.now().toString(36),name:'',room:''};lsSet(ME_KEY,ME);
+const APP_VER=20261210.2;
 let S=null,U=[],role=null,peer=null,conns=[],hostConn=null,online=false,connNote='',tab='home',toastTimer=null,nonce=0,pending={},lastFeed=0,wakeLock=null,setupShown=false;
 const params=new URLSearchParams(location.search);
 
@@ -1847,7 +1848,7 @@ function hostWrite(full){
   fresh.forEach(f=>{syncedFeed.add(feedKey(f));up[base+'feed/'+feedKey(f)]=clean(f);});
   if(Object.keys(up).length)db.ref().update(up).then(()=>{if(cloudFail){cloudFail='';render();}}).catch(e=>{cloudFail='雲端寫入失敗：'+e.message;render();});
 }
-function broadcast(){lsSet(HOST_KEY,S);hostWrite(false);render();}
+function broadcast(){if(S)S.ver=APP_VER;lsSet(HOST_KEY,S);hostWrite(false);render();}
 function newCode(){return String(Math.floor(1000+Math.random()*9000));}
 async function startHostCloud(fresh){
   connNote='連線雲端中…';cloudFail='';render();
@@ -1917,10 +1918,10 @@ function notifyItem(f){
 }
 let lastActKey='',lastActAt=0;
 /* send without closing the open sheet (used to tell teammates an exercise has started) */
-function actQuiet(a,ok){
-  if(role==='host'){if(!SIM)return;const r=hostDo(SIM,a);if(!r.err&&ok)ok(r.res||{});return;}
+function actQuiet(a,ok,bad){
+  if(role==='host'){if(!SIM)return;const r=hostDo(SIM,a);if(!r.err&&ok)ok(r.res||{});else if(r.err&&bad)bad(r.err);return;}
   if(!db||!S)return;const ref=db.ref(`rooms/${ME.room}/actions`).push(),res=db.ref(`rooms/${ME.room}/results/${ref.key}`);
-  const fn=s=>{const v=s.val();if(!v)return;res.off('value',fn);res.remove();if(!v.err&&ok)ok(v.res||{});};res.on('value',fn);
+  const fn=s=>{const v=s.val();if(!v)return;res.off('value',fn);res.remove();if(!v.err&&ok)ok(v.res||{});else if(v.err&&bad)bad(v.err);};res.on('value',fn);
   ref.set({by:ME.cid,a:clean(a),t:TS()}).catch(()=>res.off('value',fn));
 }
 /* 共同承擔: tell the server the exercise in base (一般人) amounts, so each teammate's phone can scale it for their own role */
@@ -2357,8 +2358,8 @@ function drillSheet(title,text,choices,extras,opts){
     if(opts.liveJoin&&S.live&&S.live.team===(me()||{}).team){mirror(S.live.id);return true;}
     if(!opts.live)return false;
     phase='wait';stat.textContent='連線大螢幕…';setCtrl();
-    actQuiet({type:'live',op:'start',base:opts.live.base,for:opts.live.for},r=>{if(phase==='wait'&&r&&r.id)mirror(r.id);});
-    setTimeout(()=>{if(phase==='wait'){phase='idle';localBegin();}},3500);return true;};
+    actQuiet({type:'live',op:'start',base:opts.live.base,for:opts.live.for},r=>{if(phase==='wait'&&r&&r.id)mirror(r.id);},err=>{if(phase!=='wait')return;phase='idle';showToast(/未知的動作/.test(err)?'大螢幕是舊版，請在大螢幕按 F5 重新整理。這次先用手機自己數':'大螢幕沒有回應，這次先用手機自己數：'+err,7000);localBegin();});
+    setTimeout(()=>{if(phase==='wait'){phase='idle';showToast('大螢幕沒有回應（請確認大螢幕網頁開著、已重新整理），這次先用手機自己數',7000);localBegin();}},3500);return true;};
   const begin=()=>{if(liveOK()&&goLive())return;localBegin();};
   const localBegin=()=>{phase='prep';prep=3;stat.textContent='準備…';keepAwake();beep(660,120);say(multi?`${label()}，三`:'三',true);draw();setCtrl();
     clearInterval(tmr);tmr=setInterval(()=>{prep--;if(prep<=0){clearInterval(tmr);beep(880,300);say('開始！',true);startRound();return;}beep(660,120);say(prep===2?'二':'一',true);draw();},1000);};
@@ -2840,6 +2841,7 @@ function phoneRender(into){
   const banners=!into&&!online&&connNote?[h('div',{class:'banner'},connNote)]:[];
   if(p&&p.backNote)banners.push(h('div',{class:'backnote'},h('b',{},'👋 歡迎回來'),h('p',{},p.backNote),btn('我已經走到這一格了',()=>act({type:'ackBack'}),'primary block')));
   if(!into&&wakeOK===false&&!ME.wakeTipDone)banners.push(h('div',{class:'banner slim'},h('span',{},'💡 螢幕暗掉沒關係，打開會自動接回'),h('button',{class:'xbtn','aria-label':'關閉提示',onclick:()=>{ME.wakeTipDone=true;lsSet(ME_KEY,ME);render();}},'✕')));
+  if(!into&&S&&S.phase!=='lobby'&&(S.ver||0)!==APP_VER)banners.push(h('div',{class:'banner slim warn'},h('span',{},(S.ver||0)<APP_VER?'大螢幕是舊版，部分功能不能用：請在大螢幕的電腦按 F5 重新整理（會自動接回遊戲）':'手機是舊版：請重新整理這個網頁'),(S.ver||0)>APP_VER?h('button',{class:'xbtn','aria-label':'重新整理',onclick:()=>location.reload()},'↻'):null));
   if(!into&&IN_APP&&!ME.inAppDone)banners.push(h('div',{class:'banner slim warn'},h('span',{},'📷 LINE 等 App 內開啟可能不能用相機：右上角「⋯」→ 用瀏覽器開啟'),h('button',{class:'xbtn','aria-label':'關閉提示',onclick:()=>{ME.inAppDone=true;lsSet(ME_KEY,ME);render();}},'✕')));
   if(!p||tab==='join'){parts.push(h('div',{},...banners),teamRoleForm());put(...parts);return;}
   let body;
