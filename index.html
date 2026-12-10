@@ -1240,7 +1240,7 @@ const SQ_ART={"37": "data:image/webp;base64,UklGRm4lAABXRUJQVlA4WAoAAAAQAAAAZwEA
 
 const SQ_LIST=[
 {id:'01',n:'起點',t:'start',reg:'',d:'經過領 $2,000，剛好停在起點領 $3,000。'},
-{id:'02',ex:'高抬膝 40 下',n:'羅東運動公園',t:'prop',b:1000,r:1200,fx:'contest',arena:1,reg:'東部',d:'【對抗比賽】抽一張運動卡，找一位對手比賽，輸家付贏家 $500。'},
+{id:'02',ex:'高抬膝 40 下',n:'羅東運動公園',t:'prop',b:1000,r:1200,fx:'contest',arena:1,reg:'東部',d:'【對抗比賽】抽一個比賽項目，找一位別隊的人比賽，輸家付贏家 $500。'},
 {id:'03',ex:'弓箭步走 10 步',n:'太魯閣口',t:'prop',b:400,r:500,fx:'climb',mtn:1,reg:'東部',d:'【負重登山】完成 20 下深蹲，失敗後退 3 格（滑坡）。'},
 {id:'04',ex:'開合跳 20 下',n:'七星潭',t:'prop',b:400,r:500,reg:'東部',d:''},
 {id:'05',n:'慈濟醫院',t:'hosp',reg:'東部',d:'【醫院】受傷被送來要付醫藥費 $500 並打坐 1 分鐘；路過不受影響。'},
@@ -1433,6 +1433,17 @@ const FATE=[
  {n:'維護費上漲',d:'你的每塊 2 級以上土地付 $500 維修金。',o:[['付錢',[['perLvl2',-500]]]]}
 ];
 
+/* 對抗比賽專用題目：每題都有明確的輸贏規則 */
+const CONTEST=[
+ ['深蹲 15 下，比誰先做完','兩人同時開始，先做完喊「完成」的人贏'],
+ ['開合跳 30 秒，比誰做得多','裁判計時 30 秒，各自大聲數，次數多的人贏'],
+ ['平板支撐，比誰撐得久','同時開始，先趴下或膝蓋碰地的人輸'],
+ ['單腳站立，比誰站得久','同時抬起一隻腳，另一隻腳先落地的人輸（手可以張開保持平衡）'],
+ ['坐姿體前彎，比誰伸得遠','兩人並排坐、腳跟對齊同一條線，雙手往前伸停 3 秒，手指比較遠的人贏'],
+ ['立定跳遠，比誰跳得遠','從同一條線起跳，看腳跟落地的位置，比較遠的人贏'],
+ ['高抬膝 20 下，比誰先做完','膝蓋要抬到腰的高度才算，先做完喊「完成」的人贏']
+];
+
 /* ===== shared helpers ===== */
 const TEAM_COLORS=[['紅隊','#D64545'],['藍隊','#2F6FDE'],['綠隊','#2E9E5B'],['黃隊','#D9A300'],['紫隊','#8A4FD3'],['橘隊','#EE7A2B']];
 const CPU={id:'cpu',name:'電腦地主',color:'#7B8794'};
@@ -1605,6 +1616,7 @@ function arriveEffects(p,pe){
     if(s.fx==='pilgrim'){p.mods.push('half');feed(`${lbl(p)} 在${s.n}參拜，下次步數減半`,'');}
     else if(s.fx==='wind'){if(p.hand.includes('coat'))ev.spec='wind';else{p.mods.push('back');feed(`${lbl(p)} 在${s.n}遇到逆風，下次擲骰改成倒退`,'warn');}}
     else if(['climb','crab','stork','zen','contest','wave'].includes(s.fx))ev.spec=s.fx;
+    if(s.fx==='contest')ev.cx=Math.floor(Math.random()*CONTEST.length);
     if(s.fx==='wave')feed(`${s.n}波浪舞任務：全場所有玩家一起做三次波浪舞！`,'card',Object.keys(S.players));
   }
   p.ev=ev;
@@ -3142,8 +3154,8 @@ function evPanel(p){
     if(fx==='wave')items.push(btn('全場完成三次波浪舞',()=>act({type:'spec',ok:true}),'primary block'));
     if(fx==='wind')items.push(btn('穿上抗風風衣，不受影響',()=>act({type:'spec',coat:true}),'primary block'),btn('不用，下次倒退',()=>act({type:'spec'}),'block'));
     if(fx==='contest'){let opp='';const os=Object.values(S.players).filter(x=>x.team!==p.team);const sel=h('select',{'aria-label':'選擇對手'},h('option',{value:''},'選擇比賽對手'),os.map(o=>h('option',{value:o.id},`${teamById(o.team).name}・${o.name}`)));sel.addEventListener('change',()=>{opp=sel.value;});
-      const ex=EX[Math.floor(Math.random()*EX.length)];
-      items.push(h('div',{class:'cardface'},h('div',{class:'kind'},'比賽項目'),h('b',{},ex)),sel,btn('我贏了（對方付 $500）',()=>{if(!opp){showToast('請先選擇對手');return;}act({type:'spec',ok:true,opp});},'primary block'),btn('對方贏了（我付 $500）',()=>{if(!opp){showToast('請先選擇對手');return;}act({type:'spec',ok:false,opp});},'block'));}
+      const cx=CONTEST[(e.cx==null?0:e.cx)%CONTEST.length];
+      items.push(h('div',{class:'cardface'},h('div',{class:'kind'},'比賽項目'),h('b',{},cx[0]),h('p',{class:'stdline'},h('b',{},'怎麼判輸贏：'),cx[1]),demoKeep(cx[0])),h('p',{class:'hint'},'選一位別隊的人一起比，旁邊的人當見證。'),sel,btn('我贏了（對方付 $500）',()=>{if(!opp){showToast('請先選擇對手');return;}act({type:'spec',ok:true,opp});},'primary block'),btn('對方贏了（我付 $500）',()=>{if(!opp){showToast('請先選擇對手');return;}act({type:'spec',ok:false,opp});},'block'));}
   }
   if(e.card)items.push(btn(`抽${e.card==='chance'?'機會':'命運'}卡`,()=>act({type:'draw'}),'primary bigbtn'));
   if(s.t==='port'){items.push(btn(`搭船去${ISL[s.isl].name}（付 $500＋運動卡）`,()=>exSheet('出發前運動卡','完成後付交通費出發。',guo=>act({type:'port',guo}),null,{type:'port'}),'primary block'));
