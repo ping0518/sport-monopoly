@@ -1227,6 +1227,16 @@ body.isbig .prow.onturn{background:#FFC21A!important}
 .liveov .demo.lv::after{content:"示範動作";position:absolute;left:0;top:0;background:#000;color:#FFC21A;font-weight:900;font-style:italic;padding:4px 12px;font-size:clamp(14px,1.6vw,24px)}
 .liveov .demo.lv{position:absolute}
 .liveov.hasdemo .lvtrack{width:100%}
+/* ===== sheet: clear scrolling + readable selected state ===== */
+.seg button[aria-pressed="true"],.seg button[aria-pressed="true"]:hover{background:#FFC21A!important;color:#000!important;border-color:#000!important;font-weight:900}
+.seg button[aria-pressed="true"]::before{content:"✓ "}
+.sheet-head{position:sticky;top:-16px;z-index:3;background:var(--surface);margin:-16px -16px 10px;padding:14px 16px 10px;border-bottom:3px solid #000}
+.sheet-head .ghost{min-height:44px;min-width:64px;border:2px solid #000;border-radius:2px;background:#fff;font-weight:900}
+.sheet::after{content:"";position:sticky;bottom:-24px;display:block;height:48px;margin:0 -16px -24px;background:linear-gradient(rgba(255,255,255,0),#fff 85%);pointer-events:none}
+body.isbig #sheet{left:50%;right:auto;transform:translateX(-50%);width:min(780px,92vw);top:5vh;bottom:5vh;max-height:none;border:3px solid #000;border-radius:6px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);animation:none}
+body.isbig #sheet .sheet-head h2{font-size:24px}
+body.isbig #sheet::-webkit-scrollbar{width:14px}
+body.isbig #sheet::-webkit-scrollbar-thumb{background:#000;border:3px solid #fff;border-radius:7px}
 </style>
 </head>
 <body>
