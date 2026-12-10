@@ -1217,6 +1217,16 @@ body.isbig .prow.onturn{background:#FFC21A!important}
 .livebox{margin:12px 0;padding:12px;border:2px solid #000;background:#FFF8DC}
 .livebox.on{background:#E6F6EA;text-align:center;font-size:18px}
 .liveov.ready .lvnum{color:var(--tc)!important;font-size:clamp(90px,18vh,220px)}
+/* ===== 動作示範 ===== */
+.demo svg{display:block;width:100%;height:auto}
+.demo.dbox,.demo.dsm{max-width:280px;margin:10px auto;border:2px solid #000;border-radius:4px;overflow:hidden;background:#EAF6FF}
+.demo.dsm{max-width:200px}
+.cardface .demo.dbox,.cardface .demo.dsm{margin:10px 0 0}
+.liveov.hasdemo{padding-left:calc(32vw + 3vw)}
+.liveov .demo.lv{position:absolute;left:3vw;top:50%;transform:translateY(-46%);width:30vw;max-width:520px;border:4px solid #000;border-radius:4px;overflow:hidden;background:#EAF6FF}
+.liveov .demo.lv::after{content:"示範動作";position:absolute;left:0;top:0;background:#000;color:#FFC21A;font-weight:900;font-style:italic;padding:4px 12px;font-size:clamp(14px,1.6vw,24px)}
+.liveov .demo.lv{position:absolute}
+.liveov.hasdemo .lvtrack{width:100%}
 </style>
 </head>
 <body>
@@ -2635,7 +2645,7 @@ function drillSheet(title,text,choices,extras,opts){
   const lrole=opts.live&&opts.live.for?'ref':opts.liveJoin?'mate':opts.live?'self':null;
   const gatherLeft=()=>{const t0=S&&S.tex,m=me();if(!t0||!m||t0.by!==m.id||!t0.gather||t0.done)return 0;return Math.max(0,Math.ceil((t0.until-nowS())/1000));};
   const P=exPlan(text);const endBtns=choices.map(c=>btn(c[0],()=>{clearInterval(tmr);c[1]();},c[2]||'block'));
-  if(P.kind==='none'){openSheet(title,h('div',{class:'cardface'},h('div',{class:'kind'},'運動'),h('b',{},text)),...endBtns,...(extras||[]));return;}
+  if(P.kind==='none'){openSheet(title,h('div',{class:'cardface'},h('div',{class:'kind'},'運動'),h('b',{},text)),demoEl(text,'dbox'),...endBtns,...(extras||[]));return;}
   const R=ringEl(),secs=P.kind==='secs',N=P.n,multi=P.rounds.length>1;
   if(!secs)R.arc.classList.add('cnt');
   const big=h('div',{class:'tnum num'},secs?N:0),goal=secs?null:h('div',{class:'tgoal'},`／${N}`);
@@ -2713,7 +2723,7 @@ function drillSheet(title,text,choices,extras,opts){
   };
   stat.textContent=multi?`共 ${P.rounds.length} 回：${P.rounds.join('、')}`:(secs?'準備好就按「開始」，會先倒數 3 秒':'按「開始」後，每做一下就點一次 +1');
   setCtrl();draw();
-  openSheet(title,h('div',{class:'cardface'},h('div',{class:'kind'},secs?'計時運動':'計數運動'),h('b',{},text),stdLine(text)),roundEl,h('div',{class:'tring'},R.svg,big,goal),stat,ctrl,endBox,...(extras||[]));
+  openSheet(title,h('div',{class:'cardface'},h('div',{class:'kind'},secs?'計時運動':'計數運動'),h('b',{},text),stdLine(text)),demoEl(text,'dbox',me()?teamById(me().team).color:null),roundEl,h('div',{class:'tring'},R.svg,big,goal),stat,ctrl,endBox,...(extras||[]));
   if(liveOK()){
     if(lrole==='self')actQuiet({type:'live',op:'ready',base:opts.live.base});
     else{const want=L=>L&&(lrole==='ref'?L.by===opts.live.for:me()&&L.team===me().team);
@@ -2733,7 +2743,7 @@ function needRef(refAct){
 function askRef(title,card,refAct,base){
   const p=me(),secs=secsOf(card),reps=repsOf(card);
   const send=()=>act({type:'refReq',text:card,base:base||unscale(card,multFor(p)),n:reps,secs,act:refAct});
-  const items=[h('div',{class:'cardface'},h('div',{class:'kind'},'需要別隊裁判'),h('b',{},card)),
+  const items=[h('div',{class:'cardface'},h('div',{class:'kind'},'需要別隊裁判'),h('b',{},card)),demoEl(card,'dsm'),
     h('p',{class:'hint'},'別隊手機會跳出通知，第一個按的人當裁判，再由大螢幕帶大家一起數。'),
     btn('請別隊隊員當裁判',send,'primary block')];
   if(p.role==='guo'&&roleLeft(p)>0)items.push(btn(`國手豁免，直接算完成（本圈剩 ${roleLeft(p)} 次）`,()=>act(Object.assign({},refAct,{guo:true})),'block'));
@@ -2750,10 +2760,11 @@ function refStartBox(r){
   return h('div',{class:'livebox'},g>0?btn(['等隊友集合（',h('span',{class:'gtimer'},g),' 秒）'],()=>{},'block bigbtn gwait',true):btn(S.exMode==='team'?'全隊準備好了，開始！':'準備好了，開始！',()=>actQuiet({type:'live',op:'go',base:L.base},null,e=>showToast(e)),'primary block bigbtn'),
     h('p',{class:'livehint'},g>0?'緊急集合中，隊友報到完再開始':'裁判也到了嗎？按下後大螢幕倒數 3 秒，帶大家一起數'));
 }
+let DEMO_KEEP=null;function demoKeep(text){if(DEMO_KEEP&&DEMO_KEEP._k===text)return DEMO_KEEP;DEMO_KEEP=demoEl(text,'dsm');if(DEMO_KEEP)DEMO_KEEP._k=text;return DEMO_KEEP;}
 function refWaitPanel(r){
   const ref=r.ref?S.players[r.ref]:null,wait=Math.max(0,60-Math.floor((nowS()-r.at)/1000));
   return h('div',{class:'panel'},h('h2',{class:'ptitle'},ref?'裁判來了，開始做吧！':'等待別隊裁判…'),
-    h('div',{class:'cardface'},h('div',{class:'kind'},'要做的運動'),h('b',{},r.text)),
+    h('div',{class:'cardface'},h('div',{class:'kind'},'要做的運動'),h('b',{},r.text),demoKeep(r.text)),
     ref?refStartBox(r):null,
     ref?h('div',{class:'refwho'},face(ref),h('div',{},h('b',{},ref.name),h('div',{class:'pprice'},`${teamById(ref.team).name}・正在幫你計數`))):
       h('p',{class:'taskline'},'已經通知別隊在線的隊員。請大聲喊一下，請附近別隊的人在手機上按「我來當裁判」。'),
@@ -2780,7 +2791,7 @@ function texOverlay(){
     t.gather?h('div',{class:'gatherbox'+(here||t.done==='ok'?' ok':'')},
       t.done==='ok'?h('b',{},`全員到齊！每人 +${fmt$(50)}`):here?h('b',{},'你已報到，等其他隊友…'):left>0?[h('div',{class:'gclock num gtimer'},left),h('div',{},`秒內走到 MAP ${t.sq} 掃 QR 碼報到`)]:h('b',{},'集合時間到了'),
       h('div',{class:'pprice'},`已到 ${Object.keys(t.arr||{}).length}／${(t.need||[]).length} 人・全員到齊每人 +${fmt$(50)}`)):h('p',{class:'hint'},'在你現在的位置一起做就可以。'),
-    h('div',{class:'cardface'},h('div',{class:'kind'},`你的運動（${ROLES[p.role].n} ×${ROLES[p.role].mult}）`),h('b',{},mine),stdLine(mine)),
+    h('div',{class:'cardface'},h('div',{class:'kind'},`你的運動（${ROLES[p.role].n} ×${ROLES[p.role].mult}）`),h('b',{},mine),stdLine(mine)),ov.querySelector('.demo')&&ov._dk===mine?ov.querySelector('.demo'):((ov._dk=mine),demoEl(mine,'dsm',tm.color)),
     open?btn(`掃 MAP ${t.sq} 報到`,()=>startScan({target:t.sq,title:`集合報到：MAP ${t.sq} ${SQ[t.sq].n}`,onHit:sq=>actQuiet({type:'texArrive',sq},r=>{showToast(r&&r.done==='ok'?`全員到齊！每人 +${fmt$(50)}`:'報到成功！',4000);say(r&&r.done==='ok'?'全員到齊，每人多 50 元':'報到成功',true);})}),'primary block bigbtn'):null,
     btn('開始一起做',start,open?'block':'primary block bigbtn'),
     btn('先關掉',()=>{TEX_HIDE.add(t.id);ov.remove();},'block ghostbtn')));
@@ -2797,7 +2808,7 @@ function refOverlay(){
     h('div',{class:'reftag'},'需要裁判！'),
     PHOTOS[b.id]?h('img',{class:'refphoto',src:PHOTOS[b.id],alt:''}):h('img',{class:'refphoto',src:ROLE_IMG[b.role].av,alt:''}),
     h('div',{class:'refwho'},`${teamById(b.team).name} ${b.name}`),h('div',{class:'refwhere'},`在 MAP ${r.sq} ${SQ[r.sq]?SQ[r.sq].n:''}`),
-    h('div',{class:'cardface'},h('div',{class:'kind'},'要做的運動'),h('b',{},r.text),stdLine(r.text)),
+    h('div',{class:'cardface'},h('div',{class:'kind'},'要做的運動'),h('b',{},r.text),stdLine(r.text)),ov.querySelector('.demo')&&ov._dk===r.text?ov.querySelector('.demo'):((ov._dk=r.text),demoEl(r.text,'dsm')),
     h('p',{class:'hint',style:'text-align:center'},p.bankrupt?`你是教練，當裁判可以幫隊伍賺 ${fmt$(COACH_FEE)}。請走到他旁邊看著他做。`:`第一個按下的人當裁判，可以領 ${fmt$(REF_FEE)}。請走到他旁邊看著他做。`),
     btn('我來當裁判',()=>{const ov2=document.getElementById('refov');if(ov2)ov2.remove();act({type:'refTake',id:r.id},()=>refCount(Object.assign({},r,{status:'taken',ref:p.id})));},'primary block bigbtn'),
     btn('讓我的隊友去',()=>{REF_DISMISS.add(r.id);refOverlay();},'block')));
@@ -3042,7 +3053,7 @@ function cardPanel(p){
   const c=deck[p.card.pick];const ctrl=[];let target=null,sq=null;
   if(c.target==='opp'){const os=Object.values(S.players).filter(x=>x.team!==p.team);const sel=h('select',{'aria-label':'選擇對手'},h('option',{value:''},'選擇猜拳的對手'),os.map(o=>h('option',{value:o.id},`${teamById(o.team).name}・${o.name}`)));sel.addEventListener('change',()=>{target=sel.value;});ctrl.push(sel);}
   if(c.o.some(o=>o[1].some(op=>op[0]==='chooseSq'))){const sel=h('select',{'aria-label':'選擇目的地'},h('option',{value:''},'選擇目的地'),ROUTES.main.map(id=>h('option',{value:id},sqName(id))));sel.addEventListener('change',()=>{sq=sel.value;});ctrl.push(sel);}
-  return h('div',{class:'panel'},flipOnce(h('div',{class:'cardface big '+p.card.deck},h('div',{class:'kind'},kind),h('b',{},c.n),h('div',{},c.d)),p.id+':'+p.card.deck+':'+p.card.pick+':'+(p.lap||0)+':'+(p.card.ids||[]).join('-')),...ctrl,
+  return h('div',{class:'panel'},flipOnce(h('div',{class:'cardface big '+p.card.deck},h('div',{class:'kind'},kind),h('b',{},c.n),h('div',{},c.d),c.ex?demoEl(c.d,'dsm'):null),p.id+':'+p.card.deck+':'+p.card.pick+':'+(p.lap||0)+':'+(p.card.ids||[]).join('-')),...ctrl,
     c.ex&&!secsOf(c.d)&&repsOf(c.d)?btn(`開始計數 ${repsOf(c.d)} 下`,()=>refOr(c.n,c.d,{type:'cardOpt',o:0,target,sq},()=>counterSheet(c.n,c.d,repsOf(c.d),c.o.map((o,i)=>[o[0],()=>act({type:'cardOpt',o:i,target,sq}),i===0?'primary block':'block']))),'primary block'):null,
     c.ex&&secsOf(c.d)?btn(`開始計時 ${secsOf(c.d)} 秒`,()=>refOr(c.n,c.d,{type:'cardOpt',o:0,target,sq},()=>timerSheet(c.n,c.d,secsOf(c.d),c.o.map((o,i)=>[o[0],()=>{if(c.target==='opp'&&i===1&&!target){showToast('請先選擇對手');return;}act({type:'cardOpt',o:i,target,sq});},i===0?'primary block':'block']))),'primary block'):null,
     c.o.map((o,i)=>(c.ex&&(secsOf(c.d)||repsOf(c.d))&&i===0)?null:btn(o[0],()=>{if(o[1].some(op=>op[0]==='chooseSq')&&!sq){showToast('請先選擇目的地');return;}act({type:'cardOpt',o:i,target,sq});},i===0?'primary block':'block')),
@@ -3406,6 +3417,7 @@ function liveTick(){
       h('div',{class:'lvhead'},h('span',{class:'lvtag'},S.exMode==='team'?`${tm.name} 全隊一起做`:`${tm.name} ${by.name}`),h('span',{class:'lvwhere'},`MAP ${L.sq} ${SQ[L.sq]?SQ[L.sq].n:''}`)),
       h('div',{class:'lvname'},liveName(L.base)),num,sub,track,h('div',{class:'lvgrps'},marks),
       hint);
+    {const dm=demoEl(L.base,'lv',tm.color);if(dm){ov.append(dm);ov.classList.add('hasdemo');}}
     document.body.append(ov);LIVE_UI={id:L.id,hint,num,sub,bar,marks,last:null,said:new Set(),unit};}
   const U=LIVE_UI,ov=document.getElementById('liveov');let key,shown,subT;
   if(st.phase==='ready'){const tx=S.tex,gl=tx&&tx.by===L.by&&tx.gather&&!tx.done?Math.max(0,Math.ceil((tx.until-nowS())/1000)):0;shown=gl>0?gl:'準備';subT=gl>0?`緊急集合中！隊友快到 MAP ${tx.sq} 報到`:`等 ${S.players[L.by].name} 按「開始」`;key='ready'+(gl>0?'g':'');}
@@ -3492,6 +3504,96 @@ trophy:`<svg viewBox="0 0 200 140" role="img" aria-label="獎盃插畫"><rect wi
  <g fill="#E4572E"><circle cx="30" cy="30" r="4"/><circle cx="170" cy="40" r="4"/></g><g fill="#2F6FDE"><circle cx="46" cy="100" r="4"/><circle cx="160" cy="104" r="4"/></g></svg>`
 };
 function illus(k,cls){const d=h('div',{class:'illus '+(cls||'')});d.innerHTML=ILLUS[k]||'';return d;}
+
+/* ===== 動作示範：插畫人物骨架動畫 ===== */
+const DL={torso:44,neck:7,head:11,ua:24,fa:22,th:28,sh:28,foot:9,sw:10,hw:6};
+const D0={hx:0,t:0,hd:0,aN:8,fN:4,aF:-8,fF:-4,lN:2,sN:0,lF:-2,sF:0,lift:0,front:false,ftN:null,ftF:null};
+const dv=(a,len)=>{const r=a*Math.PI/180;return [Math.sin(r)*len,Math.cos(r)*len];};
+function demoPts(P){
+  const hip=[P.hx,0],td=[Math.sin(P.t*Math.PI/180),-Math.cos(P.t*Math.PI/180)];
+  const sh=[hip[0]+td[0]*DL.torso,hip[1]+td[1]*DL.torso];
+  const nk=[sh[0]+td[0]*DL.neck,sh[1]+td[1]*DL.neck];
+  const ha=(P.t+P.hd)*Math.PI/180,hc=[nk[0]+Math.sin(ha)*DL.head,nk[1]-Math.cos(ha)*DL.head];
+  const off=P.front?1:0;
+  const limb=(o,base,a1,a2,l1,l2)=>{const b=[base[0]+o,base[1]];const [x1,y1]=dv(a1,l1);const j=[b[0]+x1,b[1]+y1];const [x2,y2]=dv(a2,l2);return [b,j,[j[0]+x2,j[1]+y2]];};
+  const armN=limb(off*DL.sw,sh,P.aN,P.fN,DL.ua,DL.fa),armF=limb(-off*DL.sw,sh,P.aF,P.fF,DL.ua,DL.fa);
+  const legN=limb(off*DL.hw,hip,P.lN,P.sN,DL.th,DL.sh),legF=limb(-off*DL.hw,hip,P.lF,P.sF,DL.th,DL.sh);
+  const foot=(leg,ft,side)=>{const a=leg[2],k=leg[1];let d;
+    if(P.front){d=[side*DL.foot*.55,0];}else if(ft!=null){d=dv(ft,DL.foot);}else{const s=[a[0]-k[0],a[1]-k[1]],L=Math.hypot(...s)||1;d=[s[1]/L*DL.foot,-s[0]/L*DL.foot];}
+    return [a,[a[0]+d[0],a[1]+d[1]]];};
+  return {hip,sh,nk,hc,armN,armF,legN,legF,footN:foot(legN,P.ftN,1),footF:foot(legF,P.ftF,-1)};
+}
+const DEMOS={
+ squat:{fr:[[{},.9],[{t:38,aN:88,fN:88,aF:84,fF:84,lN:82,sN:-12,lF:80,sF:-14},.9]]},
+ squatjump:{fr:[[{t:38,aN:-30,fN:-30,aF:-34,fF:-34,lN:82,sN:-12,lF:80,sF:-14},.55],[{t:-4,aN:172,fN:176,aF:168,fF:172,lN:-6,sN:-10,lF:-10,sF:-14,lift:16,ftN:60,ftF:60},.45],[{t:38,aN:88,fN:88,aF:84,fF:84,lN:82,sN:-12,lF:80,sF:-14},.5]]},
+ jacks:{front:true,fr:[[{aN:12,fN:8,aF:-12,fF:-8,lN:3,sN:2,lF:-3,sF:-2},.45],[{aN:158,fN:172,aF:-158,fF:-172,lN:22,sN:20,lF:-22,sF:-20,lift:8},.45]]},
+ highknee:{fr:[[{aN:-45,fN:40,aF:40,fF:120,lN:95,sN:0,lF:-6,sF:-8,lift:3},.38],[{aN:40,fN:120,aF:-45,fF:40,lN:-6,sN:-8,lF:95,sF:0,lift:3},.38]]},
+ jog:{fr:[[{t:8,aN:-40,fN:50,aF:40,fF:120,lN:48,sN:-40,lF:-6,sF:-4,lift:2},.3],[{t:8,aN:40,fN:120,aF:-40,fF:50,lN:-6,sN:-4,lF:48,sF:-40,lift:2},.3]]},
+ climber:{mat:true,fr:[[{t:76,aN:4,fN:4,aF:0,fF:0,lN:30,sN:-50,lF:-80,sF:-86,hd:-20},.35],[{t:76,aN:4,fN:4,aF:0,fF:0,lN:-80,sN:-86,lF:30,sF:-50,hd:-20},.35]]},
+ pushup:{mat:true,fr:[[{t:76,aN:2,fN:2,aF:-2,fF:-2,lN:-76,sN:-78,lF:-77,sF:-79,hd:-20,ftN:-170,ftF:-170},.8],[{t:88,aN:-62,fN:4,aF:-64,fF:2,lN:-88,sN:-89,lF:-89,sF:-90,hd:-22,ftN:-178,ftF:-178},.8]]},
+ pushupknee:{mat:true,fr:[[{t:66,aN:2,fN:2,aF:-2,fF:-2,lN:-60,sN:-150,lF:-62,sF:-152,hd:-20},.8],[{t:82,aN:-62,fN:4,aF:-64,fF:2,lN:-78,sN:-160,lF:-80,sF:-162,hd:-22},.8]]},
+ burpee:{mat:true,fr:[[{},.45],[{t:60,aN:10,fN:5,aF:6,fF:2,lN:95,sN:-30,lF:92,sF:-34},.45],[{t:78,aN:2,fN:2,aF:-2,fF:-2,lN:-76,sN:-78,lF:-77,sF:-79,hd:-20,ftN:-170,ftF:-170},.6],[{t:60,aN:10,fN:5,aF:6,fF:2,lN:95,sN:-30,lF:92,sF:-34},.45],[{t:-2,aN:170,fN:176,aF:166,fF:172,lN:-4,sN:-8,lF:-8,sF:-12,lift:22,ftN:60,ftF:60},.45]]},
+ burpeelow:{mat:true,fr:[[{},.55],[{t:60,aN:10,fN:5,aF:6,fF:2,lN:95,sN:-30,lF:92,sF:-34},.55],[{t:78,aN:2,fN:2,aF:-2,fF:-2,lN:-76,sN:-78,lF:-77,sF:-79,hd:-20,ftN:-170,ftF:-170},.7],[{t:60,aN:10,fN:5,aF:6,fF:2,lN:95,sN:-30,lF:92,sF:-34},.55],[{aN:160,fN:170,aF:156,fF:166},.55]]},
+ lunge:{fr:[[{},.5],[{aN:-10,fN:-10,aF:10,fF:10,lN:78,sN:2,lF:-38,sF:-92},.7],[{},.5],[{aN:10,fN:10,aF:-10,fF:-10,lN:-38,sN:-92,lF:78,sF:2},.7]]},
+ sidestep:{front:true,fr:[[{hx:-26,t:0,aN:40,fN:20,aF:-40,fF:-20,lN:24,sN:14,lF:-22,sF:-12},.5],[{hx:0,aN:40,fN:20,aF:-40,fF:-20,lN:8,sN:2,lF:-8,sF:-2},.4],[{hx:26,aN:40,fN:20,aF:-40,fF:-20,lN:22,sN:12,lF:-24,sF:-14},.5],[{hx:0,aN:40,fN:20,aF:-40,fF:-20,lN:8,sN:2,lF:-8,sF:-2},.4]]},
+ crunch:{mat:true,ox:6,fr:[[{t:-90,aN:-120,fN:-160,aF:-124,fF:-164,lN:150,sN:40,lF:146,sF:36,hd:0},.8],[{t:-55,aN:-95,fN:-150,aF:-98,fF:-154,lN:150,sN:40,lF:146,sF:36,hd:20},.8]]},
+ plank:{mat:true,hold:true,fr:[[{t:80,aN:0,fN:90,aF:-2,fF:88,lN:-80,sN:-81,lF:-81,sF:-82,hd:-15,ftN:-172,ftF:-172},1.2],[{t:81,aN:0,fN:90,aF:-2,fF:88,lN:-81,sN:-82,lF:-82,sF:-83,hd:-15,ftN:-172,ftF:-172,lift:1},1.2]]},
+ balance:{hold:true,fr:[[{aN:80,fN:84,aF:76,fF:80,lN:0,sN:0,lF:90,sF:-4},1],[{t:3,aN:84,fN:88,aF:72,fF:76,lN:1,sN:0,lF:88,sF:-6},1]]},
+ sitreach:{mat:true,hold:true,ox:-18,fr:[[{t:0,aN:160,fN:170,aF:156,fF:166,lN:90,sN:90,lF:90,sF:90,ftN:180,ftF:180},.9],[{t:62,aN:96,fN:98,aF:94,fF:96,lN:90,sN:90,lF:90,sF:90,hd:20,ftN:180,ftF:180},1.6]]},
+ longjump:{fr:[[{hx:-30,t:40,aN:-50,fN:-40,aF:-54,fF:-44,lN:84,sN:-16,lF:82,sF:-18},.6],[{hx:0,t:20,aN:150,fN:160,aF:146,fF:156,lN:40,sN:-60,lF:36,sF:-64,lift:18},.45],[{hx:30,t:30,aN:80,fN:80,aF:76,fF:76,lN:80,sN:-10,lF:78,sF:-12},.6],[{hx:30},.5]]},
+ headbelly:{front:true,fr:[[{aN:150,fN:-120,aF:-30,fF:80},.25],[{aN:150,fN:-120,aF:-24,fF:60},.25]]},
+ neck:{front:true,hold:true,fr:[[{hd:-28,aN:10,fN:6,aF:-10,fF:-6},1.2],[{hd:0},.8],[{hd:28,aN:10,fN:6,aF:-10,fF:-6},1.2],[{hd:0},.8]]}
+};
+function demoKey(t){t=t||'';
+  if(/深蹲跳/.test(t))return 'squatjump';if(/深蹲/.test(t))return 'squat';if(/開合跳/.test(t))return 'jacks';
+  if(/高抬膝|抬膝跑/.test(t))return 'highknee';if(/小跑/.test(t))return 'jog';if(/登山者/.test(t))return 'climber';
+  if(/伏地挺身/.test(t))return /跪/.test(t)?'pushupknee':'pushup';if(/波比跳/.test(t))return /（不跳）/.test(t)?'burpeelow':'burpee';
+  if(/弓箭步/.test(t))return 'lunge';if(/側併步/.test(t))return 'sidestep';if(/捲腹|仰臥起坐/.test(t))return 'crunch';
+  if(/平板支撐/.test(t))return 'plank';if(/單腳站立/.test(t))return 'balance';if(/體前彎/.test(t))return 'sitreach';
+  if(/立定跳遠/.test(t))return 'longjump';if(/摸頭/.test(t))return 'headbelly';if(/肩頸/.test(t))return 'neck';return null;}
+const DEMO_LIVE=new Set();
+function demoEl(text,cls,color){const k=demoKey(text);if(!k)return null;const D=DEMOS[k];
+  const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 -26 200 186');svg.setAttribute('role','img');svg.setAttribute('aria-label','動作示範');
+  const mk=(tag,at)=>{const e=document.createElementNS(NS,tag);for(const k2 in at)e.setAttribute(k2,at[k2]);svg.append(e);return e;};
+  mk('rect',{x:0,y:-26,width:200,height:186,fill:'#EAF6FF'});mk('rect',{x:0,y:140,width:200,height:20,fill:'#CFE3C2'});mk('line',{x1:0,y1:140,x2:200,y2:140,stroke:'#7FA86A','stroke-width':2});
+  if(D.mat)mk('rect',{x:22,y:136,width:156,height:6,rx:3,fill:'#4F7CC9'});
+  const shadow=mk('ellipse',{cx:100,cy:141,rx:34,ry:4,fill:'rgba(0,0,0,.15)'});
+  const C={shirt:color||'#E4572E',shorts:'#24324A',skin:'#F2C49B',skinD:'#D9A57B',shoe:'#1B1F24',hair:'#3A261A'};
+  const L=(c,w)=>mk('path',{fill:'none',stroke:c,'stroke-width':w,'stroke-linecap':'round','stroke-linejoin':'round'});
+  const far={th:L(C.shorts,11),sh:L(C.skinD,9),ft:L(C.shoe,7),ua:L(C.shirt,10),fa:L(C.skinD,8)};
+  if(D.front){far.ua.setAttribute('stroke',C.shirt);far.fa.setAttribute('stroke',C.skin);far.sh.setAttribute('stroke',C.skin);}
+  const torso=L(C.shirt,20),neckE=L(C.skin,8);
+  const near={th:L(C.shorts,11),sh:L(C.skin,9),ft:L(C.shoe,7),ua:L(C.shirt,10),fa:L(C.skin,8)};
+  const shorts=L(C.shorts,20);
+  const head=mk('circle',{r:DL.head,fill:C.skin}),hair=mk('path',{fill:C.hair}),eye1=mk('circle',{r:1.6,fill:'#1B1F24'}),eye2=mk('circle',{r:1.6,fill:'#1B1F24'});
+  const el=document.createElement('div');el.className='demo '+(cls||'');el.append(svg);
+  const st={D,el,svg,shadow,far,near,torso,neckE,head,hair,shorts,eye1,eye2,t0:performance.now(),ox:D.ox||0};
+  el._demo=st;DEMO_LIVE.add(st);demoDraw(st,0);demoLoop();return el;}
+function demoPose(D,sec){const fr=D.fr,tot=fr.reduce((a,f)=>a+f[1],0);let t=sec%tot,i=0;while(t>fr[i][1]){t-=fr[i][1];i++;}
+  const a=Object.assign({},D0,fr[i][0]),b=Object.assign({},D0,fr[(i+1)%fr.length][0]),k=(1-Math.cos(Math.PI*t/fr[i][1]))/2;
+  const P={};for(const key in D0){const va=a[key],vb=b[key];P[key]=typeof va==='number'&&typeof vb==='number'?va+(vb-va)*k:(va!=null?va:vb);}P.front=!!D.front;return P;}
+function demoDraw(st,sec){const P=demoPose(st.D,sec),q=demoPts(P);
+  const all=[q.hip,q.legN[1],q.legN[2],q.legF[1],q.legF[2],q.footN[1],q.footF[1],q.armN[1],q.armN[2],q.armF[1],q.armF[2],[q.hc[0],q.hc[1]+DL.head]];
+  const maxY=Math.max(...all.map(p=>p[1]))+4.5,dy=140-maxY-P.lift,dx=100+st.ox;
+  const T=p=>`${(p[0]+dx).toFixed(1)} ${(p[1]+dy).toFixed(1)}`;
+  const seg=(e,pts)=>e.setAttribute('d','M'+pts.map(T).join(' L'));
+  seg(st.far.th,[q.legF[0],q.legF[1]]);seg(st.far.sh,[q.legF[1],q.legF[2]]);seg(st.far.ft,q.footF);
+  seg(st.far.ua,[q.armF[0],q.armF[1]]);seg(st.far.fa,[q.armF[1],q.armF[2]]);
+  const tb=[q.hip[0]+(q.sh[0]-q.hip[0])*.12,q.hip[1]+(q.sh[1]-q.hip[1])*.12];
+  seg(st.torso,[tb,q.sh]);seg(st.shorts,[q.hip,tb]);seg(st.neckE,[q.sh,q.nk]);
+  seg(st.near.th,[q.legN[0],q.legN[1]]);seg(st.near.sh,[q.legN[1],q.legN[2]]);seg(st.near.ft,q.footN);
+  seg(st.near.ua,[q.armN[0],q.armN[1]]);seg(st.near.fa,[q.armN[1],q.armN[2]]);
+  const hx=q.hc[0]+dx,hy=q.hc[1]+dy;st.head.setAttribute('cx',hx.toFixed(1));st.head.setAttribute('cy',hy.toFixed(1));
+  const ha=(P.t+P.hd)*Math.PI/180,r=DL.head,ux=Math.sin(ha),uy=-Math.cos(ha),px=-uy,py=ux;
+  const fwd=P.front?0:1,cx=hx-ux*1-px*fwd*3,cy=hy-uy*1-py*fwd*3;
+  st.hair.setAttribute('d',`M${(hx-px*r).toFixed(1)} ${(hy-py*r).toFixed(1)} A${r} ${r} 0 0 1 ${(hx+px*r).toFixed(1)} ${(hy+py*r).toFixed(1)} Q${(cx+ux*2).toFixed(1)} ${(cy+uy*2).toFixed(1)} ${(hx-px*r).toFixed(1)} ${(hy-py*r).toFixed(1)}Z`);
+  if(P.front){[[st.eye1,-4],[st.eye2,4]].forEach(([e,o])=>{e.setAttribute('cx',(hx+px*o+ux*1).toFixed(1));e.setAttribute('cy',(hy+py*o+uy*1).toFixed(1));});}
+  else{st.eye1.setAttribute('cx',(hx+px*6+ux*1).toFixed(1));st.eye1.setAttribute('cy',(hy+py*6+uy*1).toFixed(1));st.eye2.setAttribute('r',0);}
+  st.shadow.setAttribute('cx',(q.hip[0]+dx).toFixed(1));st.shadow.setAttribute('rx',(30-P.lift*.4).toFixed(1));
+}
+let DEMO_RAF=0;
+function demoLoop(){if(DEMO_RAF)return;const step=now=>{DEMO_RAF=0;for(const st of DEMO_LIVE){if(!st.el.isConnected&&now-st.t0>3000){DEMO_LIVE.delete(st);continue;}if(st.el.isConnected)demoDraw(st,(now-st.t0)/1000);}
+  if(DEMO_LIVE.size)DEMO_RAF=requestAnimationFrame(step);};DEMO_RAF=requestAnimationFrame(step);}
 
 /* ===== buildings: 空地 → 小木屋 → 四合院 → 別墅豪宅 ===== */
 function bldSvg(lvl){
