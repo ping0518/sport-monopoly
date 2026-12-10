@@ -784,6 +784,9 @@ body.bigtext main.phone,body.bigtext .joinform,body.bigtext #sheet,body.bigtext 
 .gbar.mine{margin:10px 12px 0}
 .gfaces{display:flex;gap:4px}.gf .tok.face{width:34px;height:34px;filter:grayscale(1);opacity:.5}.gf.in .tok.face{filter:none;opacity:1;box-shadow:0 0 0 3px var(--grass)}
 @media (prefers-reduced-motion:reduce){.texbox,.texbox.gather .textag{animation:none}}
+.wizteam.locked{opacity:.5;filter:grayscale(.6);cursor:not-allowed}
+.wtlock{font-family:"Noto Sans TC",sans-serif;font-size:12px;background:var(--line);color:var(--muted);border-radius:999px;padding:2px 8px}
+.seatchip{display:inline-block;margin-top:4px;font-size:12px;font-weight:700;color:var(--sky)}
 /* ===== interaction feedback: every effect answers a touch or click ===== */
 :root{--ease:cubic-bezier(.2,.8,.2,1)}
 .btn,.act,.dice button,.wizteam,.rolecard,.tapbtn,.joinbtn,.prop,.prow,nav.tabs button,.card.role,.selfiebig,.handbtn,.mini,.seg button,.cardface.pickable,.teambtn{
@@ -937,7 +940,7 @@ const ROLES={
  tiyu:{n:'體育生',s:'練習達人',d:'運動量 ×1.5；在羅東運動公園、桃園國際棒球場，每圈 2 次免付過路費。每隊最多 2 位。',lim:2,mult:1.5,cap:2},
  normal:{n:'一般人',s:'社交達人',d:'運動量 ×1；可以把功能卡送給同隊隊友。',mult:1},
  teen:{n:'青少年',s:'好多奇心',d:'運動量 ×1；抽機會、命運卡時抽兩張，選一張執行。',mult:1},
- silver:{n:'銀髮族',s:'養生智慧',d:'運動量 ×0.5，跳躍動作改成不跳；被送進醫院時，額外獲得一張功能卡。',mult:.5}
+ silver:{n:'銀髮族',s:'養生智慧',d:'運動量 ×0.5，跳躍動作改成不跳；被送進醫院時，額外獲得一張功能卡。每隊最多 1 位（6 人以上的隊伍 2 位）。',mult:.5}
 };
 
 /* card ops: see applyOps. o = options [label, ops] */
@@ -1223,13 +1226,22 @@ function arriveEffects(p,pe){
 }
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 
+/* role caps: 國手 1, 體育生 2, 銀髮族 1 per team (2 from 6 people, about one in three) */
+function teamSize(tid,exclude){return Object.values(S.players).filter(x=>x.team===tid&&x.id!==exclude).length;}
+function roleCap(role,tid,exclude){const R=ROLES[role];if(!R)return 0;if(role==='silver')return Math.max(1,Math.floor((teamSize(tid,exclude)+1)/3));return R.cap||0;}
+function roleCount(role,tid,exclude){return Object.values(S.players).filter(x=>x.team===tid&&x.role===role&&x.id!==exclude).length;}
+function roleFull(role,tid,exclude){const c=roleCap(role,tid,exclude);return c>0&&roleCount(role,tid,exclude)>=c;}
+/* team balance: a player may only join (or move to) a team that has the fewest people */
+function openTeams(exclude){const ts=S.cfg.teams;const min=Math.min(...ts.map(t=>teamSize(t.id,exclude)));return ts.filter(t=>teamSize(t.id,exclude)===min).map(t=>t.id);}
+
 /* returns result object; throws Error(msg) when invalid */
 function hostAct(pid,a){
   if(a.type==='join'){
     const t=S.cfg.teams.find(x=>x.id===a.team);if(!t)throw new Error('找不到隊伍');if(!ROLES[a.role])throw new Error('請選角色');
     const name=String(a.name||'').trim().slice(0,12)||'玩家';
-    {const R=ROLES[a.role];if(R.cap){const n=Object.values(S.players).filter(x=>x.team===t.id&&x.role===a.role&&x.id!==pid).length;if(n>=R.cap)throw new Error(`${t.name}已經有 ${n} 位${R.n}了，請選其他角色`);}}
     const ex=S.players[pid];
+    if((!ex||ex.team!==t.id)&&!a.host&&!openTeams(pid).includes(t.id)){const o=openTeams(pid).map(id=>teamById(id).name).join('或');throw new Error(`${t.name}人數已經比較多，請改選${o}，讓各隊人數平均`);}
+    if((!ex||ex.role!==a.role||ex.team!==t.id)&&roleFull(a.role,t.id,pid))throw new Error(`${t.name}的${ROLES[a.role].n}已經額滿（最多 ${roleCap(a.role,t.id,pid)} 位），請選其他角色`);
     if(ex){const prev=ex.team,moved=prev!==t.id;ex.name=name;ex.team=t.id;ex.role=a.role;if(S.tq&&moved){const wasActive=isTurn(Object.assign({},ex,{team:prev}));addToQueue(ex);if(S.turn&&S.turn[prev]===pid){if(wasActive)nextTurn(prev);else advanceMember(prev);}}feed(`${lbl(ex)} 更新了資料`,'');return {};}
     if(S.phase&&S.phase!=='lobby'&&S.startAt&&Date.now()-S.startAt>LATE_JOIN_MIN*60000)throw new Error(`遊戲已經開始超過 ${LATE_JOIN_MIN} 分鐘，不能再加入新玩家。如果你是換手機，請選「我是○○」接回原本的進度`);
     S.players[pid]={id:pid,name,team:t.id,role:a.role,cash:S.cfg.start,route:'main',idx:0,pend:null,ev:null,stops:0,stopKind:'ex',mods:[],hand:[],lap:0,used:{},card:null,nobonusNext:false};
@@ -1477,6 +1489,8 @@ function rulesBook(){
    {t:'開始與隊伍',items:[
      `每人起始資金 ${fmt$(st)}，遊戲時間 ${dur} 分鐘。`,
      '加入時要拍大頭照、選隊伍和角色，大頭照只用在這一場遊戲。',
+     '系統會讓各隊人數平均：新加入的人只能選人最少的隊伍。想和朋友同隊，請主持人在大螢幕幫你換隊。',
+     '角色名額：每隊國手最多 1 位、體育生最多 2 位、銀髮族最多 1 位（6 人以上的隊伍 2 位）。',
      ...roleRows,
      `遊戲開始超過 ${LATE_JOIN_MIN} 分鐘後，不能再加入新玩家；換手機的人選「我是○○」接回原本的進度。`,
      '電腦玩家可以補人數，買地一律付原價，不參加個人獎項。']},
@@ -2437,6 +2451,8 @@ function teamRoleForm(){
   const p=me(),pid=SIM||ME.cid,isEdit=!!p;
   if(!isEdit&&role==='player'&&!rulesAgreed())return rulesGate();
   if(!JW||JW.pid!==pid)JW={pid,step:0,photo:null,team:p?p.team:null,role:p?p.role:null,said:-1};
+  {const op=openTeams(pid);if(!p&&(!JW.team||!op.includes(JW.team))){const was=JW.team;JW.team=op[Math.floor(Math.random()*op.length)]||null;
+    if(was&&JW.team){if(JW.role&&roleFull(JW.role,JW.team,pid))JW.role=null;const m=`${teamById(was).name}剛剛有人加入，人數變多了，系統把你改到${teamById(JW.team).name}`;setTimeout(()=>{showToast(m,6000);say(m,true);},50);}}}
   const had=!!PHOTOS[pid],photoNow=JW.photo||PHOTOS[pid]||null;
   const go=k=>{JW.step=k;render();window.scrollTo(0,0);};
   if(JW.said!==JW.step){JW.said=JW.step;const k=JW.step;setTimeout(()=>{if(JW&&JW.step===k)say(JW_SAY[k],true);},250);}
@@ -2454,20 +2470,20 @@ function teamRoleForm(){
     foot=photoNow?[btn('重拍',()=>fileIn.click(),'block'),btn('下一步：選隊伍',()=>go(1),'primary block bigbtn')]
                  :[btn('開啟相機拍照',()=>fileIn.click(),'primary block bigbtn'),role==='host'?btn('測試模式：略過拍照',()=>go(1),'block ghostbtn'):null];
   }else if(JW.step===1){
-    const cnt=t=>ps.filter(x=>x.team===t.id).length,min=Math.min(...S.cfg.teams.map(cnt));
-    body=[h('h2',{class:'wiztitle'},'選擇你的隊伍'),h('p',{class:'wizsub'},'人數接近，比賽才公平。'),
-      h('div',{class:'wizteams'},S.cfg.teams.map(t=>{const mem=ps.filter(x=>x.team===t.id);
-        return h('button',{class:'wizteam'+(JW.team===t.id?' on':''),style:'--tc:'+t.color,'aria-pressed':String(JW.team===t.id),onclick:()=>{JW.team=t.id;if(JW.role&&ROLES[JW.role].cap&&ps.filter(x=>x.team===t.id&&x.role===JW.role).length>=ROLES[JW.role].cap)JW.role=null;beep(740,60);render();}},
-          h('div',{class:'wtname'},t.name,cnt(t)===min&&S.cfg.teams.length>1?h('span',{class:'wtsug'},'建議'):null),
+    const op=openTeams(pid),stay=p&&p.team;
+    body=[h('h2',{class:'wiztitle'},op.length===1&&!stay?`系統把你分到${teamById(op[0]).name}`:'選擇你的隊伍'),h('p',{class:'wizsub'},op.length===1&&!stay?'為了讓各隊人數平均，新加入的人會分到人最少的隊伍。':'人數一樣的隊伍可以挑；人比較多的隊伍先鎖住，讓各隊人數平均。'),
+      h('div',{class:'wizteams'},S.cfg.teams.map(t=>{const mem=ps.filter(x=>x.team===t.id),lock=!op.includes(t.id)&&t.id!==stay;
+        return h('button',{class:'wizteam'+(JW.team===t.id?' on':'')+(lock?' locked':''),style:'--tc:'+t.color,'aria-pressed':String(JW.team===t.id),disabled:lock,onclick:()=>{if(lock)return;JW.team=t.id;if(JW.role&&roleFull(JW.role,t.id,pid))JW.role=null;beep(740,60);render();}},
+          h('div',{class:'wtname'},t.name,lock?h('span',{class:'wtlock'},'🔒 人數較多'):op.length>1&&!stay?h('span',{class:'wtsug'},'可選'):null),
           h('div',{class:'wtcount'},`${mem.length} 人`),
           h('div',{class:'wtfaces'},mem.slice(0,8).map(x=>face(x,'nobadge')),mem.length>8?h('span',{class:'more'},`+${mem.length-8}`):null));}))];
     foot=[btn('上一步',()=>go(0),'block'),btn('下一步：選角色',()=>go(2),'primary block bigbtn',!JW.team)];
   }else if(JW.step===2){
     body=[h('h2',{class:'wiztitle'},'選一個角色'),h('p',{class:'wizsub'},'角色決定你的運動量和特殊技能，照自己的體能選就好。'),
-      h('div',{class:'roles'},Object.entries(ROLES).map(([k,r])=>{const n=ps.filter(x=>x.team===JW.team&&x.role===k).length,full=r.cap&&n>=r.cap;
+      h('div',{class:'roles'},Object.entries(ROLES).map(([k,r])=>{const cap=roleCap(k,JW.team,pid),n=roleCount(k,JW.team,pid),full=(p&&p.role===k&&p.team===JW.team)?false:cap>0&&n>=cap;
         return h('button',{class:'card rolecard'+(JW.role===k?' on':''),'aria-pressed':String(JW.role===k),disabled:!!full,onclick:()=>{JW.role=k;beep(740,60);say(`${r.n}，運動量${r.mult===1?'一般':r.mult>1?'加重':'減半'}`,true);render();}},
           h('img',{class:'roleart',src:ROLE_IMG[k].full,alt:''}),
-          h('span',{class:'roletxt'},h('b',{},r.n,h('span',{class:'multchip'+(r.mult>1?' hi':r.mult<1?' lo':'')},`運動量 ×${r.mult}`)),h('span',{class:'pprice'},full?`${teamById(JW.team).name}的${r.n}已額滿`:`【${r.s}】${r.d}`)));}))];
+          h('span',{class:'roletxt'},h('b',{},r.n,h('span',{class:'multchip'+(r.mult>1?' hi':r.mult<1?' lo':'')},`運動量 ×${r.mult}`)),h('span',{class:'pprice'},full?`${teamById(JW.team).name}的${r.n}已額滿（最多 ${cap} 位）`:`【${r.s}】${r.d}`),cap>0&&!full?h('span',{class:'seatchip'},`本隊還剩 ${cap-n} 個名額`):null));}))];
     foot=[btn('上一步',()=>go(1),'block'),btn('下一步：確認',()=>go(3),'primary block bigbtn',!JW.role)];
   }else{
     const t=teamById(JW.team),r=ROLES[JW.role];
@@ -2477,7 +2493,7 @@ function teamRoleForm(){
     foot=[btn('上一步',()=>go(2),'block'),btn(isEdit?'儲存修改':'確認加入',async(ev)=>{
         const a={type:'join',name:p?p.name:ME.name,team:JW.team,role:JW.role};
         if(JW.photo){if(role==='host')a.photo=JW.photo;else if(db){try{await db.ref(`rooms/${ME.room}/photos/${ME.cid}`).set(JW.photo);}catch(e){showToast('照片上傳失敗，請再試一次');return;}}}
-        act(a,()=>{tab='home';JW=null;say(isEdit?'已儲存':'加入成功！',true);if(!ME.introDone&&role==='player'){ME.introDone=true;lsSet(ME_KEY,ME);setTimeout(()=>introSheet(0),500);}},m=>{showToast(m);if(/角色/.test(m)){JW.step=2;render();}});
+        act(a,()=>{tab='home';JW=null;say(isEdit?'已儲存':'加入成功！',true);if(!ME.introDone&&role==='player'){ME.introDone=true;lsSet(ME_KEY,ME);setTimeout(()=>introSheet(0),500);}},m=>{showToast(m,6000);if(/人數已經比較多/.test(m)){JW.team=null;JW.step=1;render();}else if(/額滿|角色/.test(m)){JW.role=null;JW.step=2;render();}});
       },'primary block bigbtn')];
   }
   return h('main',{class:'joinform wiz'},prog,...body,h('div',{class:'wizfoot'},...foot),isEdit?btn('取消',()=>{tab='home';JW=null;render();},'block ghostbtn'):null);
@@ -2848,6 +2864,8 @@ function adminPlayer(pid){const p=S.players[pid];let amt=500;
     h('label',{class:'field'},'調整現金'),h('div',{class:'stepper'},btn('−',()=>set(amt-100)),out,btn('+',()=>set(amt+100))),
     h('div',{class:'grid2'},btn('加錢',()=>mut(()=>{p.cash+=amt;feed(`大螢幕調整：${lbl(p)} +${fmt$(amt)}`,'warn');})),btn('扣錢',()=>mut(()=>{p.cash-=amt;feed(`大螢幕調整：${lbl(p)} −${fmt$(amt)}`,'warn');}))),
     h('label',{class:'field'},'直接移到某一格（不觸發事件）'),sel,btn('移動',()=>mut(()=>{const id=sel.value;const rt=['main','ld','xlq'].find(k=>ROUTES[k].includes(id));p.route=rt;p.idx=ROUTES[rt].indexOf(id);p.pend=null;p.ev=null;p.card=null;feed(`大螢幕把 ${lbl(p)} 移到 ${sqName(id)}`,'warn',[p.id]);}),'block'),
+    S.cfg.teams.length>1?h('label',{class:'field'},'換隊（主持人可以不管人數平均）'):null,
+    S.cfg.teams.length>1?h('div',{class:'grid2'},S.cfg.teams.filter(t=>t.id!==p.team).map(t=>btn(`換到${t.name}`,()=>{U.push(JSON.stringify(S));const r=hostDo(pid,{type:'join',name:p.name,team:t.id,role:p.role,host:true});if(r.err){U.pop();showToast(r.err,5000);return;}feed(`大螢幕把 ${p.name} 換到${t.name}`,'warn',[pid]);broadcast();closeSheet();}))):null,
     btn('清除停跑、卡片與待處理事項',()=>mut(()=>{p.stops=0;p.card=null;p.ev=null;p.pend=null;p.mods=[];feed(`大螢幕重置了 ${lbl(p)} 的狀態`,'warn',[p.id]);}),'block'),
     h('p',{class:'pprice'},`手動確認抵達：已用 ${p.manualUsed||0} 次（剩 ${manualLeft(p)}）・自己計數：已用 ${p.selfUsed||0} 次（剩 ${selfLeft(p)}）`),
     h('div',{class:'grid2'},btn('多給 1 次手動確認',()=>mut(()=>{p.manualBonus=(p.manualBonus||0)+1;feed(`大螢幕多給 ${lbl(p)} 1 次手動確認`,'warn',[p.id]);})),btn('多給 1 次自己計數',()=>mut(()=>{p.selfBonus=(p.selfBonus||0)+1;feed(`大螢幕多給 ${lbl(p)} 1 次自己計數`,'warn',[p.id]);}))),
