@@ -1163,6 +1163,57 @@ body.isbig .prow.onturn{background:#FFC21A!important}
 .steps li .num{width:18px!important;height:18px!important;font-size:12px!important}
 .strip .who span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .strip .cash{font-size:clamp(34px,11vw,48px)}
+/* ===== 3D dice ===== */
+.d3{--s:96px;position:relative;width:var(--s);height:var(--s);perspective:600px;margin:10px auto 22px}
+.d3.big{--s:120px}.d3.huge{--s:clamp(140px,22vh,220px)}
+.d3 .cube{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(-20deg) rotateY(25deg)}
+.d3 .cf{position:absolute;inset:0;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:14%;gap:4%;background:linear-gradient(145deg,#FFFFFF,#E9EDF2);border:3px solid #111;border-radius:16%;box-shadow:inset 0 0 0 3px #fff,inset -6px -8px 0 rgba(0,0,0,.08)}
+.d3 .cf i{border-radius:50%;margin:8%}.d3 .cf i.on{background:#111;box-shadow:inset 2px 2px 0 rgba(255,255,255,.35)}
+.d3 .cf.one i.on{background:#E4572E}
+.d3 .f1{transform:translateZ(calc(var(--s)/2))}.d3 .f6{transform:rotateY(180deg) translateZ(calc(var(--s)/2))}
+.d3 .f2{transform:rotateY(90deg) translateZ(calc(var(--s)/2))}.d3 .f5{transform:rotateY(-90deg) translateZ(calc(var(--s)/2))}
+.d3 .f3{transform:rotateX(90deg) translateZ(calc(var(--s)/2))}.d3 .f4{transform:rotateX(-90deg) translateZ(calc(var(--s)/2))}
+.d3 .d3shadow{position:absolute;left:10%;right:10%;bottom:-22%;height:14%;border-radius:50%;background:rgba(0,0,0,.22);filter:blur(4px);transform:translateZ(-1px)}
+.d3.rolling .cube{animation:tumble .55s linear infinite}
+.d3.rolling{animation:hop .55s ease-in-out infinite}
+.d3.landed{animation:thud .5s .9s ease-out both}
+@keyframes tumble{from{transform:rotateX(0) rotateY(0) rotateZ(0)}to{transform:rotateX(360deg) rotateY(720deg) rotateZ(180deg)}}
+@keyframes hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-22%)}}
+@keyframes thud{0%{transform:scale(1)}30%{transform:scale(1.12,.9)}60%{transform:scale(.96,1.05)}100%{transform:scale(1)}}
+.d3pair{display:flex;justify-content:center;gap:28px;margin:4px 0 -6px}
+.d3.idle{--s:64px;margin:6px 0 18px}
+.d3.idle .cube{animation:idlespin 7s linear infinite}
+.d3.idle.b .cube{animation-duration:9s;animation-direction:reverse}
+.d3.idle.a{animation:float 3s ease-in-out infinite}.d3.idle.b{animation:float 3.4s .4s ease-in-out infinite}
+@keyframes idlespin{from{transform:rotateX(-20deg) rotateY(0)}to{transform:rotateX(-20deg) rotateY(360deg)}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.brbox .d3{margin:20px auto 40px}
+/* ===== 3D card flip & deal ===== */
+.panel{perspective:900px}
+.cardface.flip3d{animation:flip3d .8s cubic-bezier(.2,.8,.2,1) both;transform-origin:50% 50%;backface-visibility:hidden}
+@keyframes flip3d{0%{transform:rotateY(-180deg) scale(.7);opacity:0}45%{opacity:1}100%{transform:rotateY(0) scale(1)}}
+.cardface.deal0{animation:deal .55s cubic-bezier(.2,.8,.2,1) both}.cardface.deal1{animation:deal .55s .12s cubic-bezier(.2,.8,.2,1) both}
+@keyframes deal{from{transform:translateY(40px) rotateX(60deg) rotateZ(-6deg);opacity:0}to{transform:none;opacity:1}}
+/* ===== building pops up in 3D ===== */
+.celebrate .cbox{perspective:700px}
+.celebrate .bld.new{animation:rise3d .9s cubic-bezier(.2,1.4,.3,1) both;transform-origin:50% 100%}
+@keyframes rise3d{0%{transform:rotateX(-90deg) scale(.6);opacity:0}60%{opacity:1}100%{transform:rotateX(0) scale(1)}}
+.spotbld .bld{animation:rise3d .9s cubic-bezier(.2,1.4,.3,1) both;transform-origin:50% 100%}
+/* ===== illustrations ===== */
+.illus svg{display:block;width:100%;height:auto}
+.illus.wait{margin:12px 0 4px;border:2px solid #000;border-radius:4px;overflow:hidden}
+.illus.wait svg g[transform^="translate(96"]{animation:bob .7s ease-in-out infinite}
+.illus.wait svg g[transform^="translate(176"]{animation:bob .7s .35s ease-in-out infinite}
+@keyframes bob{0%,100%{translate:0 0}50%{translate:0 -5px}}
+.illus.board{position:relative;z-index:0;display:flex;align-items:center;justify-content:center;padding:4px;pointer-events:none}
+.illus.board svg{height:100%;width:auto;max-width:100%;border:3px solid #000;border-radius:4px;animation:float 5s ease-in-out infinite}
+/* subtle 3D press on primary buttons */
+.btn.primary,.startbtn{transition:transform .12s}
+.btn.primary:active,.startbtn:active{transform:perspective(400px) rotateX(14deg) translateY(2px)}
+@media (prefers-reduced-motion:reduce){.d3 .cube,.d3,.cardface,.illus svg,.illus g{animation:none!important}}
+.shakebox .d3.big{margin-top:48px;margin-bottom:34px}
+.brbox .d3.huge{margin:36px auto 56px}
+.illus.lobby{margin:10px 0;border:2px solid #000;border-radius:4px;overflow:hidden}
 </style>
 </head>
 <body>
@@ -1976,6 +2027,7 @@ function updateBoard(stats){
     h('div',{class:'btitle'},'全台環島',h('small',{},S.mode==='turn'?'・隊伍輪流':'・自由進行')),
     h('div',{class:'bstats'},stats.map(([v,l])=>h('div',{},h('b',{class:'num'},v),h('span',{},l))))));
   cells.push(h('div',{class:'bmid rank',style:'grid-row:5 / 8;grid-column:2 / 9;'},stats.rank));
+  {const il=illus('taiwan','board');il.style.cssText='grid-row:5 / 8;grid-column:6 / 9;';cells.push(il);}
   B.cells.replaceChildren(...cells);
   // tokens: one persistent element per player so moves glide
   const groups={};
@@ -2922,6 +2974,7 @@ function rollNow(){
 }
 function startRollPanel(p,compact){
   return h('div',{class:'startroll'+(compact?' compact':'')},
+    compact?null:h('div',{class:'d3pair'},dice3d(5,'idle a'),dice3d(3,'idle b')),
     h('button',{class:'startbtn',onclick:rollNow,'aria-label':'開始擲骰'},h('span',{class:'sbdie','aria-hidden':'true'},''),h('span',{},'開始擲骰')),
     h('p',{class:'shakehint'},'擲完看大螢幕'));
 }
@@ -2933,8 +2986,8 @@ function shakePanel(p,compact){
   box.append(die,hint,armBtn);return box;
 }
 function rollShow(){
-  const R=ROLLING,die=h('div',{class:'bigdie show'+(R.spin?' spin':' land')});die.innerHTML=dieSvg(R.die||1+Math.floor(Math.random()*6));
-  if(R.spin){let k=0;const iv=setInterval(()=>{if(!ROLLING||!ROLLING.spin||!die.isConnected){clearInterval(iv);return;}die.innerHTML=dieSvg(1+(k++%6));},90);}
+  const R=ROLLING;if(!R.el){R.el=dice3d(null,'big');roll3d(R.el);}
+  if(!R.spin&&!R.landed){R.landed=true;land3d(R.el,R.die||1);}const die=R.el;
   return h('div',{class:'panel'},h('h2',{class:'ptitle'},R.spin?'大螢幕擲骰中…請看大螢幕！':`擲出 ${R.die} 點！`),h('div',{class:'shakebox'},die),
     !R.spin&&R.to?h('p',{class:'taskline',style:'text-align:center'},`前往 MAP ${R.to} ${SQ[R.to].n}`):null);
 }
@@ -2952,12 +3005,12 @@ function meCard(p){
 function cardPanel(p){
   const deck=p.card.deck==='chance'?CHANCE:FATE,kind=p.card.deck==='chance'?'機會卡':'命運卡';
   if(p.card.pick===null){
-    return h('div',{class:'panel'},h('h2',{class:'ptitle'},`兩張${kind}選一張`),p.card.ids.map(id=>h('button',{class:'cardface pickable',onclick:()=>act({type:'cardPick',id})},h('div',{class:'kind'},kind),h('b',{},deck[id].n),h('div',{},deck[id].d))));
+    return h('div',{class:'panel'},h('h2',{class:'ptitle'},`兩張${kind}選一張`),p.card.ids.map((id,ci)=>h('button',{class:'cardface pickable deal'+ci,onclick:()=>act({type:'cardPick',id})},h('div',{class:'kind'},kind),h('b',{},deck[id].n),h('div',{},deck[id].d))));
   }
   const c=deck[p.card.pick];const ctrl=[];let target=null,sq=null;
   if(c.target==='opp'){const os=Object.values(S.players).filter(x=>x.team!==p.team);const sel=h('select',{'aria-label':'選擇對手'},h('option',{value:''},'選擇猜拳的對手'),os.map(o=>h('option',{value:o.id},`${teamById(o.team).name}・${o.name}`)));sel.addEventListener('change',()=>{target=sel.value;});ctrl.push(sel);}
   if(c.o.some(o=>o[1].some(op=>op[0]==='chooseSq'))){const sel=h('select',{'aria-label':'選擇目的地'},h('option',{value:''},'選擇目的地'),ROUTES.main.map(id=>h('option',{value:id},sqName(id))));sel.addEventListener('change',()=>{sq=sel.value;});ctrl.push(sel);}
-  return h('div',{class:'panel'},h('div',{class:'cardface big '+p.card.deck},h('div',{class:'kind'},kind),h('b',{},c.n),h('div',{},c.d)),...ctrl,
+  return h('div',{class:'panel'},flipOnce(h('div',{class:'cardface big '+p.card.deck},h('div',{class:'kind'},kind),h('b',{},c.n),h('div',{},c.d)),p.id+':'+p.card.deck+':'+p.card.pick+':'+(p.lap||0)+':'+(p.card.ids||[]).join('-')),...ctrl,
     c.ex&&!secsOf(c.d)&&repsOf(c.d)?btn(`開始計數 ${repsOf(c.d)} 下`,()=>refOr(c.n,c.d,{type:'cardOpt',o:0,target,sq},()=>counterSheet(c.n,c.d,repsOf(c.d),c.o.map((o,i)=>[o[0],()=>act({type:'cardOpt',o:i,target,sq}),i===0?'primary block':'block']))),'primary block'):null,
     c.ex&&secsOf(c.d)?btn(`開始計時 ${secsOf(c.d)} 秒`,()=>refOr(c.n,c.d,{type:'cardOpt',o:0,target,sq},()=>timerSheet(c.n,c.d,secsOf(c.d),c.o.map((o,i)=>[o[0],()=>{if(c.target==='opp'&&i===1&&!target){showToast('請先選擇對手');return;}act({type:'cardOpt',o:i,target,sq});},i===0?'primary block':'block']))),'primary block'):null,
     c.o.map((o,i)=>(c.ex&&(secsOf(c.d)||repsOf(c.d))&&i===0)?null:btn(o[0],()=>{if(o[1].some(op=>op[0]==='chooseSq')&&!sq){showToast('請先選擇目的地');return;}act({type:'cardOpt',o:i,target,sq});},i===0?'primary block':'block')),
@@ -2979,7 +3032,7 @@ function stopPanel(p){
 }
 function lobbyPhone(p){
   const ok=k=>h('span',{class:'chk'},'✓');
-  return h('div',{class:'panel'},h('h2',{class:'ptitle'},'準備完成，等待開始'),
+  return h('div',{class:'panel'},h('h2',{class:'ptitle'},'準備完成，等待開始'),illus('trophy','lobby'),
     h('ul',{class:'checklist'},h('li',{},ok(),PHOTOS[p.id]?'已拍大頭照':'大頭照（可在設定補拍）'),h('li',{},ok(),`隊伍：${teamById(p.team).name}`),h('li',{},ok(),`角色：${ROLES[p.role].n}【${ROLES[p.role].s}】`)),
     h('p',{class:'taskline'},'大螢幕按下「開始遊戲」後，手機會告訴你第幾批出發。等待時可以先看玩法。'),
     btn('看玩法說明',()=>introSheet(0),'primary block'),
@@ -2997,7 +3050,7 @@ function waitTurnPanel(p){
   return h('div',{class:'panel'},h('h2',{class:'ptitle'},rival?'對手的回合':'隊友的回合'),
     o?h('div',{class:'turnwho'+(rival?' rival':''),style:'--tc:'+teamById(o.team).color},face(o),h('div',{},h('b',{},`${teamById(o.team).name} ${o.name}`),h('div',{class:'pprice'},doing))):null,
     h('p',{class:'taskline'},ahead===0?'下一位就是你，先到棋子旁邊準備':ahead>0?`再 ${ahead+1} 位輪到你`:'輪到你時手機會提醒'),
-    h('p',{class:'waittip'},rival?'對手要裁判時，手機會提醒你':'到隊友身邊加油，一起做運動'),
+    illus('runners','wait'),h('p',{class:'waittip'},rival?'對手要裁判時，手機會提醒你':'到隊友身邊加油，一起做運動'),
     p.stops>0?h('p',{class:'warnline'},`你還在特訓：輪到你時要先完成 ${p.stops} 張運動卡。`):null);
 }
 function dicePanel(p){
@@ -3131,14 +3184,14 @@ function diceWatch(){
 function playRoll(){
   if(ROLL_BUSY||!ROLLQ.length)return;ROLL_BUSY=true;
   const f=ROLLQ.shift(),q=S.players[f.roll.p];if(!q){ROLL_BUSY=false;playRoll();return;}const t=teamById(q.team);
-  const die=h('div',{class:'brdie spin'});die.innerHTML=dieSvg(1);
+  const die=dice3d(null,'huge');roll3d(die);
   const res=h('div',{class:'brres'},'擲骰中…');
   const ov=h('div',{class:'bigroll',style:'--tc:'+t.color},h('div',{class:'brbox'},
     PHOTOS[q.id]?h('img',{class:'brphoto',src:PHOTOS[q.id],alt:''}):h('img',{class:'brphoto',src:ROLE_IMG[q.role].av,alt:''}),
     h('div',{class:'brname'},`${t.name} ${q.name}`),die,res));
   document.body.append(ov);let k=0;
-  const iv=setInterval(()=>{die.innerHTML=dieSvg(1+(k++%6));beep(520+(k%3)*60,40);},95);
-  setTimeout(()=>{clearInterval(iv);die.classList.remove('spin');die.classList.add('land');die.innerHTML=dieSvg(f.roll.d);beep(1046,250);
+  const iv=setInterval(()=>{k++;beep(520+(k%3)*60,40);},140);
+  setTimeout(()=>{clearInterval(iv);land3d(die,f.roll.d);beep(1046,250);
     const m=/前往 (MAP \d+ \S+)/.exec(f.text);res.textContent=`擲出 ${f.roll.d} 點！${m?'前往 '+m[1]:''}`;
     speak(`${q.name}，擲出 ${f.roll.d} 點`);
     setTimeout(()=>{ov.classList.add('out');setTimeout(()=>{ov.remove();ROLL_BUSY=false;playRoll();},350);},2200);},1800);
@@ -3342,6 +3395,68 @@ function liveTick(){
     else{beep(1046,600);say('完成！大家辛苦了',true);}}
 }
 setInterval(()=>{if(role==='host')liveTick();},200);
+
+/* ===== 3D 骰子、3D 翻卡、插畫 ===== */
+const PIPS3={1:[5],2:[1,9],3:[1,5,9],4:[1,3,7,9],5:[1,3,5,7,9],6:[1,3,4,6,7,9]};
+const FACE_ROT={1:[0,0],2:[0,-90],3:[-90,0],4:[90,0],5:[0,90],6:[0,180]};
+function dice3d(n,cls){
+  const cube=h('div',{class:'cube'});
+  [[1,'f1'],[6,'f6'],[2,'f2'],[5,'f5'],[3,'f3'],[4,'f4']].forEach(([v,c])=>{const f=h('div',{class:'cf '+c+(v===1?' one':'')});for(let i=1;i<=9;i++)f.append(h('i',{class:PIPS3[v].includes(i)?'on':''}));cube.append(f);});
+  const el=h('div',{class:'d3 '+(cls||''),'aria-hidden':'true'},cube,h('div',{class:'d3shadow'}));
+  if(n)land3d(el,n,true);return el;
+}
+function land3d(el,n,instant){const c=el.querySelector('.cube'),[x,y]=FACE_ROT[n]||[0,0];
+  el.classList.remove('rolling');
+  if(instant){c.style.transition='none';c.style.transform=`rotateX(${x-20}deg) rotateY(${y+25}deg)`;return;}
+  c.style.transition='none';c.style.transform=`rotateX(${x+720-20}deg) rotateY(${y-720+25}deg)`;void c.offsetWidth;
+  c.style.transition='transform 1.1s cubic-bezier(.15,.9,.25,1.15)';c.style.transform=`rotateX(${x-20}deg) rotateY(${y+25}deg)`;
+  el.classList.add('landed');}
+function roll3d(el){el.classList.remove('landed');const c=el.querySelector('.cube');c.style.transition='none';c.style.transform='';el.classList.add('rolling');}
+/* 3D card flip, only the first time a card is shown */
+const FLIP_SEEN=new Set();
+function flipOnce(el,key){if(!el||FLIP_SEEN.has(key))return el;FLIP_SEEN.add(key);el.classList.add('flip3d');return el;}
+/* ---- illustrations (flat, hand-built SVG) ---- */
+const ILLUS={
+taiwan:`<svg viewBox="0 0 240 300" role="img" aria-label="台灣環島插畫">
+ <defs><linearGradient id="tsea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BDEBFF"/><stop offset="1" stop-color="#7FD3F5"/></linearGradient>
+ <linearGradient id="tland" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8BD46E"/><stop offset="1" stop-color="#3FA34D"/></linearGradient></defs>
+ <rect x="0" y="0" width="240" height="300" rx="6" fill="url(#tsea)"/>
+ <g fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"><path d="M14 60 q8 -6 16 0 t16 0"/><path d="M180 250 q8 -6 16 0 t16 0"/><path d="M20 240 q8 -6 16 0 t16 0"/><path d="M190 70 q8 -6 16 0 t16 0"/></g>
+ <circle cx="200" cy="38" r="18" fill="#FFC21A"/><g stroke="#FFC21A" stroke-width="4" stroke-linecap="round"><path d="M200 8v8M200 60v8M170 38h8M222 38h8M179 17l6 6M215 53l6 6M221 17l-6 6M185 53l-6 6"/></g>
+ <path d="M138 22 C162 30 170 52 166 82 C162 118 154 156 140 194 C126 230 108 262 96 284 C88 276 80 250 70 222 C56 186 48 150 56 112 C64 74 96 26 138 22Z" fill="url(#tland)" stroke="#1E6B2E" stroke-width="4"/>
+ <path d="M70 222 C80 250 88 276 96 284 C100 270 104 258 110 246 C96 240 84 232 70 222Z" fill="#2F8C3E" opacity=".5"/>
+ <g><polygon points="104,150 122,104 140,150" fill="#2E7D32"/><polygon points="116,118 122,104 128,118" fill="#fff"/>
+ <polygon points="118,122 134,84 150,122" fill="#256B2B"/><polygon points="129,96 134,84 139,96" fill="#fff"/>
+ <polygon points="92,190 108,150 124,190" fill="#2E7D32"/><polygon points="103,162 108,150 113,162" fill="#fff"/></g>
+ <g transform="translate(140 36)"><rect x="-3" y="0" width="6" height="30" fill="#5B6B7C"/><rect x="-6" y="8" width="12" height="4" fill="#5B6B7C"/><rect x="-6" y="16" width="12" height="4" fill="#5B6B7C"/><rect x="-1" y="-8" width="2" height="8" fill="#5B6B7C"/></g>
+ <path d="M60 200 C56 160 58 120 70 90 C84 60 110 40 134 34" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/>
+ <ellipse cx="196" cy="214" rx="12" ry="9" fill="url(#tland)" stroke="#1E6B2E" stroke-width="3"/><text x="196" y="242" text-anchor="middle" font-size="14" font-weight="900" fill="#0B4F6C">綠島</text>
+ <ellipse cx="44" cy="262" rx="11" ry="8" fill="url(#tland)" stroke="#1E6B2E" stroke-width="3"/><text x="44" y="288" text-anchor="middle" font-size="14" font-weight="900" fill="#0B4F6C">小琉球</text>
+ <g transform="translate(150 150)"><circle r="9" fill="#D64545" stroke="#fff" stroke-width="3"/></g><g transform="translate(78 170)"><circle r="9" fill="#2F6FDE" stroke="#fff" stroke-width="3"/></g>
+</svg>`,
+runners:`<svg viewBox="0 0 320 150" role="img" aria-label="隊友一起跑步的插畫">
+ <rect x="0" y="0" width="320" height="150" rx="6" fill="#E8F6FF"/>
+ <circle cx="270" cy="34" r="16" fill="#FFC21A"/>
+ <path d="M0 112 H320 V150 H0Z" fill="#E4572E"/><g stroke="#fff" stroke-width="3"><path d="M0 124 H320"/><path d="M0 137 H320"/></g>
+ <g stroke="#9AA9B8" stroke-width="4" stroke-linecap="round" opacity=".7"><path d="M24 60 h26"/><path d="M14 74 h30"/><path d="M30 88 h22"/></g>
+ <g transform="translate(96 22)" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M30 56 L12 78 L-2 74" stroke="#1F2A37" stroke-width="9" fill="none"/><path d="M34 56 L52 74 L52 92" stroke="#1F2A37" stroke-width="9" fill="none"/>
+  <path d="M26 22 L36 56" stroke="#D64545" stroke-width="18" fill="none"/>
+  <path d="M28 28 L8 40 L0 30" stroke="#F2C9A0" stroke-width="7" fill="none"/><path d="M30 30 L48 40 L58 30" stroke="#F2C9A0" stroke-width="7" fill="none"/>
+  <circle cx="24" cy="10" r="10" fill="#F2C9A0"/><path d="M14 8 q10 -14 20 -2" fill="#3B2A20"/></g>
+ <g transform="translate(176 26)" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M30 52 L16 74 L20 90" stroke="#1F2A37" stroke-width="9" fill="none"/><path d="M34 52 L54 66 L66 60" stroke="#1F2A37" stroke-width="9" fill="none"/>
+  <path d="M28 20 L34 52" stroke="#2F6FDE" stroke-width="18" fill="none"/>
+  <path d="M30 26 L14 14 L10 0" stroke="#E0B08A" stroke-width="7" fill="none"/><path d="M32 28 L50 20 L56 4" stroke="#E0B08A" stroke-width="7" fill="none"/>
+  <circle cx="26" cy="8" r="10" fill="#E0B08A"/><path d="M16 6 q10 -14 20 -2 l2 8" fill="#1F1A17"/></g>
+</svg>`,
+trophy:`<svg viewBox="0 0 200 140" role="img" aria-label="獎盃插畫"><rect width="200" height="140" rx="6" fill="#FFF6D6"/>
+ <g transform="translate(100 18)"><path d="M-30 0 H30 V22 C30 48 14 60 0 60 C-14 60 -30 48 -30 22Z" fill="#FFC21A" stroke="#B8860B" stroke-width="4"/>
+ <path d="M-30 8 H-44 C-46 30 -36 38 -26 40" fill="none" stroke="#B8860B" stroke-width="5"/><path d="M30 8 H44 C46 30 36 38 26 40" fill="none" stroke="#B8860B" stroke-width="5"/>
+ <rect x="-6" y="60" width="12" height="18" fill="#B8860B"/><rect x="-26" y="78" width="52" height="16" rx="3" fill="#1F2A37"/><path d="M-12 18 l6 -10 6 10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></g>
+ <g fill="#E4572E"><circle cx="30" cy="30" r="4"/><circle cx="170" cy="40" r="4"/></g><g fill="#2F6FDE"><circle cx="46" cy="100" r="4"/><circle cx="160" cy="104" r="4"/></g></svg>`
+};
+function illus(k,cls){const d=h('div',{class:'illus '+(cls||'')});d.innerHTML=ILLUS[k]||'';return d;}
 
 /* ===== buildings: 空地 → 小木屋 → 四合院 → 別墅豪宅 ===== */
 function bldSvg(lvl){
