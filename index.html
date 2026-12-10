@@ -1214,6 +1214,9 @@ body.isbig .prow.onturn{background:#FFC21A!important}
 .shakebox .d3.big{margin-top:48px;margin-bottom:34px}
 .brbox .d3.huge{margin:36px auto 56px}
 .illus.lobby{margin:10px 0;border:2px solid #000;border-radius:4px;overflow:hidden}
+.livebox{margin:12px 0;padding:12px;border:2px solid #000;background:#FFF8DC}
+.livebox.on{background:#E6F6EA;text-align:center;font-size:18px}
+.liveov.ready .lvnum{color:var(--tc)!important;font-size:clamp(90px,18vh,220px)}
 </style>
 </head>
 <body>
@@ -1607,6 +1610,7 @@ function roleFull(role,tid,exclude){const c=roleCap(role,tid,exclude);return c>0
 function openTeams(exclude){const ts=S.cfg.teams;const min=Math.min(...ts.map(t=>teamSize(t.id,exclude)));return ts.filter(t=>teamSize(t.id,exclude)===min).map(t=>t.id);}
 
 /* returns result object; throws Error(msg) when invalid */
+function liveReady(who,base,starter){S.live={id:'L'+Date.now().toString(36),by:who.id,team:who.team,base,sq:sqOf(who).id,start:null,starter};try{S.live.nMax=Math.max(1,...liveGroups(S.live).map(g=>g.n));}catch(e){S.live.nMax=exPlan(base).n||1;}return S.live;}
 function hostAct(pid,a){
   if(a.type==='join'){
     const t=S.cfg.teams.find(x=>x.id===a.team);if(!t)throw new Error('找不到隊伍');if(!ROLES[a.role])throw new Error('請選角色');
@@ -1777,6 +1781,7 @@ function hostAct(pid,a){
       const id='r'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
       const text=String(a.text||'').slice(0,60);
       S.refs[id]={id,by:p.id,team:p.team,text,base:String(a.base||'').slice(0,60),n:Number(a.n)||0,secs:Number(a.secs)||0,act:ra,sq:s.id,at:Date.now(),status:'open',ref:null};
+      if(turnMode()&&S.refs[id].base)liveReady(p,S.refs[id].base,p.id);
       const tos=Object.values(S.players).filter(o=>o.team!==p.team&&!o.bot).map(o=>o.id);
       feed(`${lbl(p)} 在${s.n}需要別隊裁判：${text}`,'card',tos,null,`${p.name}（${teamById(p.team).name}）在${s.n}需要裁判：${text}`);return {};}
     case 'refTake':{const r=(S.refs||{})[a.id];if(!r)throw new Error('這個裁判邀請已經結束了');if(r.status!=='open')throw new Error('已經有人當裁判了');
@@ -1795,7 +1800,7 @@ function hostAct(pid,a){
       if(Date.now()-r.at<55000)throw new Error('再等一下，60 秒後才能自己計數');
       {const lim=LIMITS.self+(p.selfBonus||0);if((p.selfUsed||0)>=lim)throw new Error(`自己計數已經用完（${lim} 次），請等別隊裁判`);p.selfUsed=(p.selfUsed||0)+1;}
       delete S.refs[a.id];feed(`${lbl(p)} 等不到裁判，改為自行計數（第 ${p.selfUsed} 次）`,'warn');return {};}
-    case 'refCancel':{const r=(S.refs||{})[a.id];if(!r||r.by!==p.id)throw new Error('找不到你的裁判邀請');delete S.refs[a.id];feed(`${lbl(p)} 取消了裁判邀請`,'');return {};}
+    case 'refCancel':{const r=(S.refs||{})[a.id];if(!r||r.by!==p.id)throw new Error('找不到你的裁判邀請');delete S.refs[a.id];if(S.live&&S.live.by===p.id&&!S.live.start)S.live=null;feed(`${lbl(p)} 取消了裁判邀請`,'');return {};}
     case 'texStart':{if(S.exMode!=='team')return {};if(turnMode()&&!isTurn(p))return {};
       if(S.tex&&S.tex.by===p.id&&Date.now()-S.tex.at<120000)return {tex:S.tex.id};
       const need=Object.values(S.players).filter(o=>o.team===p.team&&o.id!==p.id&&!o.bot&&!o.auto&&!o.bankrupt&&(typeof isOnline!=='function'||isOnline(o.id))).map(o=>o.id);
@@ -1808,10 +1813,15 @@ function hostAct(pid,a){
       return {tex:id,gather};}
     case 'live':{
       if(a.op==='stop'){const L=S.live;if(L&&(L.by===p.id||L.starter===p.id))S.live=null;return {};}
-      const who=a.for&&S.players[a.for]?S.players[a.for]:p;const base=String(a.base||'').slice(0,60);if(!base)throw new Error('沒有運動內容');
-      if(S.live&&S.live.by===who.id&&S.live.base===base&&nowS()<S.live.start+2000)return {id:S.live.id,start:S.live.start};
-      const id='L'+Date.now().toString(36);S.live={id,by:who.id,team:who.team,base,sq:sqOf(who).id,start:nowS()+3500,starter:p.id};try{S.live.nMax=Math.max(1,...liveGroups(S.live).map(g=>g.n));}catch(e){S.live.nMax=exPlan(base).n||1;}
-      return {id,start:S.live.start};}
+      if(a.op==='go'&&S.live&&S.live.by!==p.id&&!a.for){const o=S.players[S.live.by];throw new Error(`要由 ${o?o.name:'走到的人'} 按開始`);}
+      const who=a.for&&S.players[a.for]?S.players[a.for]:p;const base=String(a.base||'').slice(0,60);
+      let L=S.live&&S.live.by===who.id&&(!base||S.live.base===base)?S.live:null;
+      if(!L){if(!base)throw new Error('沒有運動內容');L=liveReady(who,base,p.id);}
+      if(a.op==='ready')return {id:L.id};
+      /* go / start: only the player who is exercising may start the count */
+      if(who.id!==p.id)throw new Error(`要由 ${who.name} 按開始`);
+      if(!L.start){L.start=nowS()+3500;try{L.nMax=Math.max(1,...liveGroups(L).map(g=>g.n));}catch(e){}}
+      return {id:L.id,start:L.start};}
     case 'texArrive':{const t=S.tex;if(!t||t.team!==p.team||t.by===p.id)throw new Error('現在沒有你們隊的集合');
       if(!t.gather)throw new Error('這次不用集合，在原地一起做就好');
       if(t.done)throw new Error(t.done==='ok'?'已經集合成功了':'集合時間已經過了');
@@ -2094,7 +2104,7 @@ function hostDo(pid,a){
   if(a&&a.type==='claim'){const snap=JSON.stringify(S);try{claimPlayer(pid,a.old);broadcast();return {};}catch(e){S=JSON.parse(snap);return {err:e.message};}}
   let photo=null;if(a&&a.type==='join'&&a.photo){photo=String(a.photo);a=Object.assign({},a);delete a.photo;if(!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo)||photo.length>80000)return {err:'照片格式不對，請重拍一次'};}
   const snap=JSON.stringify(S);
-  try{const res=hostAct(pid,a)||{};Object.values(S.players).forEach(q=>{if(q.cash<0)q.cash=0;});if(S.players[pid])S.players[pid].lastAct=Date.now();U.push(snap);if(U.length>40)U.shift();if(photo){PHOTOS[pid]=photo;lsSet(PHOTO_KEY,PHOTOS);if(db&&S)db.ref(`rooms/${S.code}/photos/${pid}`).set(photo);}broadcast();return {res};}
+  try{const res=hostAct(pid,a)||{};if(S.live&&!S.live.start&&a&&!['live','texStart','texArrive','refReq','refTake','refSelf','claim','join'].includes(a.type)){const L=S.live;if(L.by===pid||(a.type==='refDone'))S.live=null;}Object.values(S.players).forEach(q=>{if(q.cash<0)q.cash=0;});if(S.players[pid])S.players[pid].lastAct=Date.now();U.push(snap);if(U.length>40)U.shift();if(photo){PHOTOS[pid]=photo;lsSet(PHOTO_KEY,PHOTOS);if(db&&S)db.ref(`rooms/${S.code}/photos/${pid}`).set(photo);}broadcast();return {res};}
   catch(e){S=JSON.parse(snap);return {err:e.message||'動作失敗'};}
 }
 /* ===== cloud (Firebase Realtime Database) ===== */
@@ -2496,6 +2506,7 @@ function toggleTimer(){if(S.phase==='lobby'){startGame();return;}const t=S.timer
 let wasUp=null,lastSlow=0,lastSaidSec=0;setInterval(()=>{if(!S)return;
   {const p=me();if(role==='player'&&p&&p.startAt){const w=document.getElementById('wavenum');const left=Math.ceil((p.startAt-nowS())/1000);if(w){if(left<=0)render();else w.textContent=left;}}
    const rw=document.querySelector('.refwait');if(rw){const r=myRef();if(r){const l=Math.max(0,60-Math.floor((nowS()-r.at)/1000));if(l<=0)render();else rw.textContent=l;}}}brkCheck();document.querySelectorAll('.clock').forEach(el=>{el.textContent=fmtT(remaining());});document.querySelectorAll('.brkclock').forEach(el=>{el.textContent=fmtT(brkLeft()).replace(/^0:/,'');});
+  if(document.querySelector('.gwait')&&!(S.tex&&S.tex.gather&&!S.tex.done&&nowS()<S.tex.until))render();
   if(S.tex&&S.tex.gather&&!S.tex.done){document.querySelectorAll('.gtimer').forEach(el=>{el.textContent=Math.max(0,Math.ceil((S.tex.until-nowS())/1000));});}
   if(role==='host'&&isHostActive&&S.timer&&S.timer.endAt){const sec=Math.ceil(remaining()/1000);if(sec>0&&sec<=10&&sec!==lastSaidSec){lastSaidSec=sec;speak(sec===10?'最後十秒！':String(sec));}if(sec===60&&lastSaidSec!==60){lastSaidSec=60;speak('剩下最後一分鐘！');}if(sec===300&&lastSaidSec!==300){lastSaidSec=300;speak('剩下五分鐘');}}
   const up=remaining()===0;if(up!==wasUp){const was=wasUp;wasUp=up;
@@ -2621,6 +2632,8 @@ function drillSheet(title,text,choices,extras,opts){
   opts=opts||{};clearInterval(tmr);
   if(!opts.noScale&&me()){if(!opts.noTeam)texAnnounce(modeText(text));if(!opts.live&&!opts.noTeam)opts.live={base:modeText(text)};text=roleSwap(scaleText(modeText(text),multFor(me())),multFor(me()));}
   const liveOK=()=>(opts.live||opts.liveJoin)&&canLive();
+  const lrole=opts.live&&opts.live.for?'ref':opts.liveJoin?'mate':opts.live?'self':null;
+  const gatherLeft=()=>{const t0=S&&S.tex,m=me();if(!t0||!m||t0.by!==m.id||!t0.gather||t0.done)return 0;return Math.max(0,Math.ceil((t0.until-nowS())/1000));};
   const P=exPlan(text);const endBtns=choices.map(c=>btn(c[0],()=>{clearInterval(tmr);c[1]();},c[2]||'block'));
   if(P.kind==='none'){openSheet(title,h('div',{class:'cardface'},h('div',{class:'kind'},'運動'),h('b',{},text)),...endBtns,...(extras||[]));return;}
   const R=ringEl(),secs=P.kind==='secs',N=P.n,multi=P.rounds.length>1;
@@ -2657,6 +2670,7 @@ function drillSheet(title,text,choices,extras,opts){
     const step=()=>{const L=S&&S.live;
       if(!L||L.id!==id){clearInterval(tmr);if(phase==='live'){phase='idle';ri=0;c=0;left=N;stat.textContent='大螢幕已停止，可以改用手機自己數';draw();setCtrl();}return;}
       const st=liveCalc(L,nowS(),L.nMax||N);ri=Math.min(st.ri,P.rounds.length-1);
+      if(st.phase==='ready'){big.textContent='準備';stat.textContent=`等 ${S.players[L.by]?S.players[L.by].name:'隊友'} 按「開始」`;return;}
       if(st.phase==='prep'){big.textContent=st.left;stat.textContent='看大螢幕，準備…';R.arc.setAttribute('stroke-dashoffset',0);roundEl.textContent=multi?P.rounds[0]:'';return;}
       if(st.phase==='rest'){big.textContent=st.left;stat.textContent='休息一下';roundEl.textContent=multi?`下一回：${P.rounds[ri]||''}`:'';return;}
       const cc=st.phase==='done'?N:Math.min(N,st.c);roundEl.textContent=multi?`${P.rounds[ri]||''}（${ri+1}／${P.rounds.length}）`:'';
@@ -2665,10 +2679,9 @@ function drillSheet(title,text,choices,extras,opts){
       if(st.phase==='done'||(st.ri===st.R-1&&cc>=N)){finishAll();}};
     step();tmr=setInterval(step,200);};
   const goLive=()=>{
-    if(opts.liveJoin&&S.live&&S.live.team===(me()||{}).team){mirror(S.live.id);return true;}
-    if(!opts.live)return false;
+    if(lrole!=='self')return false;
     phase='wait';stat.textContent='連線大螢幕…';setCtrl();
-    actQuiet({type:'live',op:'start',base:opts.live.base,for:opts.live.for},r=>{if(phase==='wait'&&r&&r.id)mirror(r.id);},err=>{if(phase!=='wait')return;phase='idle';showToast(/未知的動作/.test(err)?'大螢幕是舊版，請在大螢幕按 F5 重新整理。這次先用手機自己數':'大螢幕沒有回應，這次先用手機自己數：'+err,7000);localBegin();});
+    actQuiet({type:'live',op:'go',base:opts.live.base},r=>{if(phase==='wait'&&r&&r.id)mirror(r.id);},err=>{if(phase!=='wait')return;phase='idle';showToast(/未知的動作/.test(err)?'大螢幕是舊版，請在大螢幕按 F5 重新整理。這次先用手機自己數':'大螢幕沒有回應，這次先用手機自己數：'+err,7000);localBegin();});
     setTimeout(()=>{if(phase==='wait'){phase='idle';showToast('大螢幕沒有回應（請確認大螢幕網頁開著、已重新整理），這次先用手機自己數',7000);localBegin();}},3500);return true;};
   const begin=()=>{if(liveOK()&&goLive())return;localBegin();};
   const localBegin=()=>{phase='prep';prep=3;stat.textContent='準備…';keepAwake();beep(660,120);say(multi?`${label()}，三`:'三',true);draw();setCtrl();
@@ -2679,6 +2692,13 @@ function drillSheet(title,text,choices,extras,opts){
   const undo=h('button',{class:'linkbtn',onclick:()=>{if(phase==='run'&&c>0){c--;draw();}}},'點多了？減 1');
   const setCtrl=()=>{
     if(phase==='done'){ctrl.hidden=true;return;}
+    if(phase==='idle'&&liveOK()&&lrole==='self'){const g=gatherLeft();
+      ctrl.replaceChildren(g>0?btn(`等隊友集合（${g} 秒）`,()=>{},'block bigbtn',true):btn(S.exMode==='team'?'全隊準備好了，開始！':'準備好了，開始！',begin,'primary block bigbtn'),
+        h('p',{class:'livehint'},g>0?'緊急集合中，隊友報到完再開始':'大螢幕會倒數 3 秒，然後帶大家一起數'),
+        h('button',{class:'linkbtn',onclick:()=>{opts.live=null;actQuiet({type:'live',op:'stop'});setCtrl();}},'不用大螢幕，改用手機自己數'));
+      clearTimeout(ctrl._t);ctrl._t=setTimeout(()=>{if(phase==='idle'&&document.body.contains(ctrl))setCtrl();},1000);return;}
+    if(phase==='idle'&&liveOK()&&lrole!=='self'){ctrl.replaceChildren(h('p',{class:'livehint'},'由走到的人按開始，大螢幕會帶大家一起數'),
+        h('button',{class:'linkbtn',onclick:()=>{opts.live=null;opts.liveJoin=false;setCtrl();}},'改用手機自己數'));return;}
     if(phase==='live'||phase==='wait'){ctrl.hidden=false;ctrl.replaceChildren(h('p',{class:'livehint'},'看大螢幕，大家一起喊！'),
       h('button',{class:'linkbtn',onclick:()=>{const id=liveId;clearInterval(tmr);phase='idle';ri=0;c=0;left=N;if(id)actQuiet({type:'live',op:'stop'});opts.live=null;opts.liveJoin=false;stat.textContent='改用手機自己數';draw();setCtrl();}},'不用大螢幕，改用手機自己數'));return;}
     if(!secs){
@@ -2694,7 +2714,11 @@ function drillSheet(title,text,choices,extras,opts){
   stat.textContent=multi?`共 ${P.rounds.length} 回：${P.rounds.join('、')}`:(secs?'準備好就按「開始」，會先倒數 3 秒':'按「開始」後，每做一下就點一次 +1');
   setCtrl();draw();
   openSheet(title,h('div',{class:'cardface'},h('div',{class:'kind'},secs?'計時運動':'計數運動'),h('b',{},text),stdLine(text)),roundEl,h('div',{class:'tring'},R.svg,big,goal),stat,ctrl,endBox,...(extras||[]));
-  if(opts.liveJoin&&canLive()&&S.live&&me()&&S.live.team===me().team)mirror(S.live.id);
+  if(liveOK()){
+    if(lrole==='self')actQuiet({type:'live',op:'ready',base:opts.live.base});
+    else{const want=L=>L&&(lrole==='ref'?L.by===opts.live.for:me()&&L.team===me().team);
+      if(want(S.live))mirror(S.live.id);
+      else{clearInterval(tmr);tmr=setInterval(()=>{if(phase!=='idle'||!document.body.contains(big)){if(!document.body.contains(big))clearInterval(tmr);return;}if(want(S.live))mirror(S.live.id);},400);}}}
 }
 function timerSheet(title,text,secs,choices,extras){drillSheet(title,text,choices,extras);}
 function counterSheet(title,text,n,choices,extras){drillSheet(title,text,choices,extras);}
@@ -2719,10 +2743,18 @@ function askRef(title,card,refAct,base){
 function refOr(title,raw,okAct,local){const p=me(),m=multFor(p),shown=roleSwap(scaleText(modeText(raw),m),m);
   if(needRef(okAct)){texAnnounce(modeText(raw));askRef(title,shown,okAct,modeText(raw));}else local();}
 const myRef=()=>S&&S.refs?Object.values(S.refs).find(r=>r.by===(SIM||ME.cid)):null;
+function refStartBox(r){
+  const L=S.live,me0=me();if(!canLive()||!L||!me0||L.by!==me0.id)return null;
+  if(L.start){const st=liveCalc(L,nowS(),L.nMax||1);return h('div',{class:'livebox on'},h('b',{},st.phase==='done'?'完成！等裁判確認':'大螢幕帶數中，跟著一起做！'));}
+  const t0=S.tex,g=t0&&t0.by===me0.id&&t0.gather&&!t0.done?Math.max(0,Math.ceil((t0.until-nowS())/1000)):0;
+  return h('div',{class:'livebox'},g>0?btn(['等隊友集合（',h('span',{class:'gtimer'},g),' 秒）'],()=>{},'block bigbtn gwait',true):btn(S.exMode==='team'?'全隊準備好了，開始！':'準備好了，開始！',()=>actQuiet({type:'live',op:'go',base:L.base},null,e=>showToast(e)),'primary block bigbtn'),
+    h('p',{class:'livehint'},g>0?'緊急集合中，隊友報到完再開始':'裁判也到了嗎？按下後大螢幕倒數 3 秒，帶大家一起數'));
+}
 function refWaitPanel(r){
   const ref=r.ref?S.players[r.ref]:null,wait=Math.max(0,60-Math.floor((nowS()-r.at)/1000));
   return h('div',{class:'panel'},h('h2',{class:'ptitle'},ref?'裁判來了，開始做吧！':'等待別隊裁判…'),
     h('div',{class:'cardface'},h('div',{class:'kind'},'要做的運動'),h('b',{},r.text)),
+    ref?refStartBox(r):null,
     ref?h('div',{class:'refwho'},face(ref),h('div',{},h('b',{},ref.name),h('div',{class:'pprice'},`${teamById(ref.team).name}・正在幫你計數`))):
       h('p',{class:'taskline'},'已經通知別隊在線的隊員。請大聲喊一下，請附近別隊的人在手機上按「我來當裁判」。'),
     !ref?(wait>0?h('p',{class:'hint'},h('span',{class:'num refwait'},wait),' 秒後如果還沒有人來，可以自己計數'):(selfLeft(me())>0?btn(`沒人來，我自己計數（剩 ${selfLeft(me())} 次）`,()=>act({type:'refSelf',id:r.id},()=>{exSheetLocal(r);}),'primary block'):h('p',{class:'warnline'},'自己計數已經用完，請等別隊裁判，或大聲請別隊的人過來。'))):null,
@@ -3347,6 +3379,7 @@ function liveGroups(L){
 }
 function liveCalc(L,t,nMax){
   const P=exPlan(L.base),tempo=liveTempo(L.base),run=nMax*tempo,R=P.rounds.length,rest=R>1?(P.rest||5):0;
+  if(!L.start)return {phase:'ready',ri:0,R,P};
   let el=(t-L.start)/1000;if(el<0)return {phase:'prep',left:Math.ceil(-el),ri:0,R,P};
   for(let ri=0;ri<R;ri++){
     if(el<run)return {phase:'run',c:Math.min(nMax,Math.floor(el/tempo)),ri,R,P,tempo};el-=run;
@@ -3366,25 +3399,27 @@ function liveTick(){
   if(st.phase==='done'&&st.after>9){if(ov0)ov0.remove();return;}
   if(!LIVE_UI||LIVE_UI.id!==L.id){if(ov0)ov0.remove();
     const tm=teamById(L.team),by=S.players[L.by],unit=liveUnit(L.base);
-    const num=h('div',{class:'lvnum num'}),sub=h('div',{class:'lvsub'}),bar=h('div',{class:'lvfill'});
+    const hint=h('div',{class:'lvhint'}),num=h('div',{class:'lvnum num'}),sub=h('div',{class:'lvsub'}),bar=h('div',{class:'lvfill'});
     const marks=groups.map(g=>h('div',{class:'lvgrp'},h('div',{class:'lvfaces'},g.ps.slice(0,6).map(q=>face(q,'nobadge'))),h('b',{},ROLES[g.role].n),h('span',{class:'num'},`${g.n} ${unit}`)));
     const track=h('div',{class:'lvtrack'},bar,...groups.map(g=>h('i',{class:'lvmark',style:`left:${100*g.n/nMax}%`})));
     const ov=h('div',{id:'liveov',class:'liveov',style:'--tc:'+tm.color,role:'status'},
       h('div',{class:'lvhead'},h('span',{class:'lvtag'},S.exMode==='team'?`${tm.name} 全隊一起做`:`${tm.name} ${by.name}`),h('span',{class:'lvwhere'},`MAP ${L.sq} ${SQ[L.sq]?SQ[L.sq].n:''}`)),
       h('div',{class:'lvname'},liveName(L.base)),num,sub,track,h('div',{class:'lvgrps'},marks),
-      h('div',{class:'lvhint'},'跟著大螢幕一起喊！做到自己的數字就停'));
-    document.body.append(ov);LIVE_UI={id:L.id,num,sub,bar,marks,last:null,said:new Set(),unit};}
+      hint);
+    document.body.append(ov);LIVE_UI={id:L.id,hint,num,sub,bar,marks,last:null,said:new Set(),unit};}
   const U=LIVE_UI,ov=document.getElementById('liveov');let key,shown,subT;
-  if(st.phase==='prep'){shown=st.left;subT=st.R>1?`準備：${st.P.rounds[0]}`:'準備…';key='p'+st.left;}
+  if(st.phase==='ready'){const tx=S.tex,gl=tx&&tx.by===L.by&&tx.gather&&!tx.done?Math.max(0,Math.ceil((tx.until-nowS())/1000)):0;shown=gl>0?gl:'準備';subT=gl>0?`緊急集合中！隊友快到 MAP ${tx.sq} 報到`:`等 ${S.players[L.by].name} 按「開始」`;key='ready'+(gl>0?'g':'');}
+  else if(st.phase==='prep'){shown=st.left;subT=st.R>1?`準備：${st.P.rounds[0]}`:'準備…';key='p'+st.left;}
   else if(st.phase==='rest'){shown=st.left;subT=`休息・下一回：${st.P.rounds[st.ri]}`;key='r'+st.ri+'-'+st.left;}
   else if(st.phase==='run'){shown=st.c;subT=(st.R>1?`${st.P.rounds[st.ri]}（${st.ri+1}／${st.R}）・`:'')+U.unit;key='c'+st.ri+'-'+st.c;}
   else{shown='完成';subT='等裁判確認';key='done';}
-  ov.classList.toggle('prep',st.phase==='prep'||st.phase==='rest');ov.classList.toggle('done',st.phase==='done');
-  U.num.textContent=shown;U.sub.textContent=subT;
+  ov.classList.toggle('prep',st.phase==='prep'||st.phase==='rest');ov.classList.toggle('ready',st.phase==='ready');ov.classList.toggle('done',st.phase==='done');
+  U.num.textContent=shown;U.hint.textContent=st.phase==='ready'?'隊友請到旁邊準備，由走到的人按開始':'跟著大螢幕一起喊！做到自己的數字就停';U.sub.textContent=subT;
   const c=st.phase==='run'?st.c:st.phase==='done'?nMax:0;U.bar.style.width=(100*c/nMax)+'%';
   groups.forEach((g,i)=>U.marks[i]&&U.marks[i].classList.toggle('ok',st.phase==='done'||(st.phase==='run'&&st.ri===st.R-1&&c>=g.n)));
   if(key!==U.last){U.last=key;
-    if(st.phase==='prep'){beep(660,120);say(['','一','二','三'][st.left]||String(st.left),true);}
+    if(st.phase==='ready'){const by=S.players[L.by];say(`${S.exMode==='team'?teamById(L.team).name+'全隊':by.name}準備：${liveName(L.base)}。${by.name}按開始後一起做`,true);}
+    else if(st.phase==='prep'){beep(660,120);say(['','一','二','三'][st.left]||String(st.left),true);}
     else if(st.phase==='rest'){if(!U.said.has('rest'+st.ri)){U.said.add('rest'+st.ri);say(/右邊/.test(st.P.rounds[st.ri])?'換邊！':'休息一下',true);}else if(st.left<=3)beep(660,100);}
     else if(st.phase==='run'){
       if(st.c===0){beep(880,300);say('開始！',true);}
