@@ -1285,6 +1285,29 @@ nav.tabs button{font-size:14px!important;padding:0 2px}
 .lbwarm i.ok{background:#1F9D55;border-color:#1F9D55}.lbwarm i.skip{background:#AEB6C0;border-color:#AEB6C0}
 .lbwarmsum{margin:4px 0 12px;padding:8px 12px;border:2px solid #000;border-left:8px solid #1F9D55;background:#fff;font-size:20px}
 .lbwarmkey{display:block;font-size:14px;color:#3A414A;margin-top:2px}
+/* ===== tablet layouts for the big screen (iPad etc.) ===== */
+.board{height:min(100%,58vw)!important;width:auto!important;max-width:none!important;aspect-ratio:1}
+@media (max-width:1250px) and (orientation:landscape){
+  .bigbody{grid-template-columns:auto minmax(240px,1fr)!important;grid-template-rows:minmax(0,1.1fr) minmax(0,1fr);grid-template-areas:"b a" "b c"}
+  .colA{grid-area:a;overflow:auto!important}.colB{grid-area:b}.colC{grid-area:c;overflow:auto!important}
+  .board{height:auto!important;width:min(62vw,calc(100vh - 150px))!important;max-width:none!important;max-height:none!important;aspect-ratio:1}
+  .bigwrap2{height:100vh}.colB{align-self:start}
+  .bighead .brand{font-size:clamp(18px,2.4vw,30px)!important}
+}
+@media (max-width:1100px) and (orientation:portrait){
+  .bigwrap2{height:auto!important;min-height:100vh}
+  .bigbody{grid-template-columns:1fr!important;grid-template-rows:none}
+  .colB{order:-1}
+  .board{width:100%!important;height:auto!important;max-width:none!important;max-height:none!important;aspect-ratio:1}
+  .colA,.colC{overflow:visible!important}
+  .liveov.hasdemo{padding-left:4vw;padding-top:34vh}
+  .liveov .demo.lv{top:10vh;left:50%;transform:translateX(-50%);width:44vw}
+}
+.bcells{grid-template-rows:repeat(9,minmax(0,1fr))!important;grid-template-columns:repeat(9,minmax(0,1fr))!important}.bcells>*{min-width:0;min-height:0;overflow:hidden}
+.illus.board svg{width:100%!important;height:100%!important;max-width:100%;border:0!important}.illus.board{border:3px solid #000;background:#BDEBFF;padding:0!important}
+.hrguide{max-width:300px;margin:8px auto;border:2px solid #000}.hrguide svg{display:block;width:100%;height:auto}
+.hrvidwrap{display:flex;flex-direction:column;align-items:center;gap:2px}.hrvidwrap small{font-size:11px;font-weight:700}
+.hrvid{width:96px!important;height:96px!important}
 </style>
 </head>
 <body>
@@ -3737,34 +3760,61 @@ function stepStart(){if(STEP.on||!hOn()||!hLoad().stepOn||typeof window.DeviceMo
   if(motionNeedsPerm()&&!hLoad().motionOK)return;window.addEventListener('devicemotion',onMotion);STEP.on=true;}
 function stepStop(){window.removeEventListener('devicemotion',onMotion);STEP.on=false;hSave();}
 async function stepEnable(){const ok=await stepPerm();const L=hLoad();L.motionOK=ok;L.stepOn=ok;hSave(false);if(ok){stepStart();showToast('計步已開啟：走路時手機放口袋或拿在手上');}else showToast('沒有允許動作感應，無法計步；可以到手機設定開啟');render();}
-/* 4. 鏡頭量心跳（光學脈搏，僅供參考） */
+/* 4. 鏡頭量心跳（光學脈搏，僅供參考）＋手動量脈搏備案 */
+const HR_GUIDE=`<svg viewBox="0 0 220 150" role="img" aria-label="用指腹蓋住整個相機區"><rect width="220" height="150" fill="#EAF6FF"/>
+ <rect x="40" y="10" width="110" height="132" rx="16" fill="#2B2F36"/><rect x="50" y="20" width="56" height="56" rx="12" fill="#3D434C"/>
+ <circle cx="66" cy="36" r="9" fill="#111"/><circle cx="66" cy="60" r="9" fill="#111"/><circle cx="90" cy="48" r="9" fill="#111"/><circle cx="92" cy="28" r="3.5" fill="#FFF3B0"/>
+ <path d="M200 140 C190 110 150 98 120 86 C100 78 80 74 62 60 C52 52 50 38 60 30 C70 22 86 28 100 36 C130 52 170 62 205 80Z" fill="#F2C49B" stroke="#C98F65" stroke-width="2.5" opacity=".93"/>
+ <ellipse cx="78" cy="47" rx="30" ry="25" fill="#E9A985" opacity=".55"/>
+ <text x="160" y="22" text-anchor="middle" font-size="13" font-weight="900" fill="#000">整個相機區</text><text x="160" y="38" text-anchor="middle" font-size="13" font-weight="900" fill="#000">一起蓋住</text>
+ <path d="M130 30 L104 36" stroke="#000" stroke-width="2.5" marker-end="url(#ar)"/><defs><marker id="ar" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8Z" fill="#000"/></marker></defs></svg>`;
+async function hrPickBack(){try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+  const back=ds.filter(d=>/back|rear|environment|後/i.test(d.label));const plain=back.find(d=>!/ultra|tele|dual|triple|wide angle|超廣角|望遠|雙|三/i.test(d.label));
+  return {list:back.length?back:ds,best:plain||back[0]||null};}catch(e){return {list:[],best:null};}}
 function hrSheet(opt){opt=opt||{};
   const vid=h('video',{playsinline:'',muted:'',class:'hrvid'});vid.muted=true;
-  const cv=h('canvas',{width:300,height:90,class:'hrwave'}),big=h('div',{class:'hrbig num'},'--'),msg=h('p',{class:'hrmsg'},'手指輕輕蓋住手機背面的鏡頭（和閃光燈），不要壓太用力，保持不動 20 秒。');
+  const cv=h('canvas',{width:300,height:90,class:'hrwave'}),big=h('div',{class:'hrbig num'},'--'),msg=h('p',{class:'hrmsg'},'按「開始」後，用食指指腹輕輕蓋住手機背面「整個相機區」，保持不動。');
+  const guide=h('div',{class:'hrguide'});guide.innerHTML=HR_GUIDE;
   let ctxSel='休息';const seg=h('div',{class:'seg'},['休息','運動後'].map(v=>{const b=h('button',{class:'btn','aria-pressed':String(v===ctxSel),onclick:()=>{ctxSel=v;seg.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));}},v);return b;}));
-  let stream=null,raf=0,samples=[],t0=0;const sc=document.createElement('canvas');sc.width=40;sc.height=30;const sx=sc.getContext('2d',{willReadFrequently:true});
+  let stream=null,raf=0,samples=[],t0=0,fails=0,cams=[],camI=0;const sc=document.createElement('canvas');sc.width=40;sc.height=30;const sx=sc.getContext('2d',{willReadFrequently:true});
   const stop=()=>{cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;};
+  const save=(bpm,how)=>{const L=hLoad();L.hr.push({v:bpm,at:Date.now(),c:ctxSel,m:how});hSave();if(opt.onSave)opt.onSave(bpm);if(bpm>=180)showToast('心跳偏快，請先坐下休息、喝水。不舒服請告訴主持人。',8000);};
   const draw=()=>{const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,300,90);const v=samples.slice(-150);if(v.length<5)return;
     const ys=v.map(s=>s.r),mn=Math.min(...ys),mx=Math.max(...ys)||1;g.strokeStyle='#D62828';g.lineWidth=2;g.beginPath();
     v.forEach((s,i)=>{const x=i*2,y=85-80*(s.r-mn)/((mx-mn)||1);i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();};
-  const finish=()=>{stop();const bpm=hrCompute(samples);
-    if(!bpm){big.textContent='--';msg.textContent='量測不穩定：請確認手指完全蓋住鏡頭、不要移動，再試一次。光線太強的戶外可以用身體遮一下。';go.textContent='再量一次';go.disabled=false;return;}
-    big.textContent=bpm;msg.textContent=`量到每分鐘約 ${bpm} 下（${ctxSel}）。光學量測僅供參考，不是醫療用途。`;
-    const L=hLoad();L.hr.push({v:bpm,at:Date.now(),c:ctxSel});hSave();go.textContent='再量一次';go.disabled=false;if(opt.onSave)opt.onSave(bpm);
-    if(bpm>=180)showToast('心跳偏快，請先坐下休息、喝水。不舒服請告訴主持人。',8000);};
-  const tick=()=>{if(!stream)return;sx.drawImage(vid,0,0,40,30);const d=sx.getImageData(0,0,40,30).data;let r=0,gg=0;for(let i=0;i<d.length;i+=4){r+=d[i];gg+=d[i+1];}r/=d.length/4;gg/=d.length/4;
-    const t=performance.now(),el=(t-t0)/1000;const covered=r>60&&r>gg*1.4;
-    if(!covered){msg.textContent='請用手指完全蓋住鏡頭';samples=[];t0=t;big.textContent='--';}
-    else{samples.push({t,r});const left=Math.max(0,Math.ceil(22-el));msg.textContent=el<2?'偵測到手指，保持不動…':`量測中，還有 ${left} 秒`;draw();if(el>=22){finish();return;}}
+  const finish=()=>{stop();const bpm=hrCompute(samples);go.disabled=false;go.textContent='再量一次';
+    if(!bpm){fails++;big.textContent='--';msg.textContent=fails>=2?'鏡頭量不到也沒關係，可以改用下面的「手動量脈搏」，一樣準。':'沒量到穩定的心跳：確認整個相機區都蓋住、手指不要壓太用力也不要動，再試一次。';if(fails>=2)manualBtn.classList.add('primary');return;}
+    big.textContent=bpm;msg.textContent=`每分鐘約 ${bpm} 下（${ctxSel}）。鏡頭量測僅供參考。`;save(bpm,'cam');};
+  const tick=()=>{if(!stream)return;sx.drawImage(vid,0,0,40,30);const d=sx.getImageData(0,0,40,30).data;let r=0,gg=0,r2=0;const n=d.length/4;
+    for(let i=0;i<d.length;i+=4){r+=d[i];gg+=d[i+1];r2+=d[i]*d[i];}r/=n;gg/=n;const sd=Math.sqrt(Math.max(0,r2/n-r*r));
+    const t=performance.now(),el=(t-t0)/1000;const uniform=sd<28,reddish=r>gg*1.15;
+    if(!(uniform&&reddish&&r>18)){msg.textContent=uniform&&r<=18?'太暗了：到亮一點的地方，或請旁邊的人用手電筒照你的手指':'請用指腹蓋住「整個相機區」，看左邊的小畫面變成整片紅色';samples=[];t0=t;big.textContent='--';draw();}
+    else{samples.push({t,r});const left=Math.max(0,Math.ceil(22-el));msg.textContent=el<2?'蓋好了！保持不動…':`量測中，還有 ${left} 秒，不要動`;draw();if(el>=22){finish();return;}}
     raf=requestAnimationFrame(tick);};
+  const open=async devId=>{stop();const v={width:{ideal:320},height:{ideal:240}};if(devId)v.deviceId={exact:devId};else v.facingMode={ideal:'environment'};
+    stream=await navigator.mediaDevices.getUserMedia({video:v,audio:false});const tr=stream.getVideoTracks()[0];
+    try{await tr.applyConstraints({advanced:[{torch:true}]});}catch(e){}try{await tr.applyConstraints({advanced:[{focusMode:'manual'},{zoom:1}]});}catch(e){}
+    vid.srcObject=stream;try{await vid.play();}catch(e){}};
   const go=btn('開始量心跳',async()=>{go.disabled=true;samples=[];
-    try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:320},height:{ideal:240}},audio:false});}
-    catch(e){go.disabled=false;msg.textContent=IN_APP?'LINE 等 App 內不能開相機，請用瀏覽器開啟遊戲再量。':'沒辦法開啟相機，請允許相機權限再試一次。';return;}
-    const tr=stream.getVideoTracks()[0];try{await tr.applyConstraints({advanced:[{torch:true}]});}catch(e){}
-    vid.srcObject=stream;try{await vid.play();}catch(e){}t0=performance.now();tick();},'primary block bigbtn');
-  openSheet('量心跳',h('p',{class:'hint'},'自願量測，可以在休息時和運動後各量一次比較。'),seg,h('div',{class:'hrrow'},vid,big,h('span',{class:'hrunit'},'下／分')),cv,msg,go,
-    h('p',{class:'hint'},'iPhone 的瀏覽器不能開閃光燈，請在明亮的地方量；數值僅供參考。'));
+    try{await open(cams[camI]&&cams[camI].deviceId);
+      if(!cams.length){const P=await hrPickBack();cams=P.list;if(P.best){camI=Math.max(0,cams.indexOf(P.best));if(stream.getVideoTracks()[0].getSettings().deviceId!==P.best.deviceId)await open(P.best.deviceId);}swBtn.hidden=cams.length<2;}}
+    catch(e){go.disabled=false;fails++;msg.textContent=IN_APP?'LINE 等 App 內不能開相機，請用瀏覽器開啟遊戲；或改用下面的「手動量脈搏」。':'沒辦法開啟相機，請允許相機權限；或改用下面的「手動量脈搏」。';manualBtn.classList.add('primary');return;}
+    t0=performance.now();tick();},'primary block bigbtn');
+  const swBtn=btn('換鏡頭',async()=>{if(!cams.length)return;camI=(camI+1)%cams.length;try{await open(cams[camI].deviceId);samples=[];t0=performance.now();showToast('已換到：'+(cams[camI].label||('鏡頭 '+(camI+1))));if(!raf||!stream)return;tick();}catch(e){showToast('這顆鏡頭打不開');}},'block');swBtn.hidden=true;
+  const manualBtn=btn('改用手動量脈搏（15 秒）',()=>{stop();hrManual(ctxSel,save);},'block');
+  openSheet('量心跳',seg,guide,h('div',{class:'hrrow'},h('div',{class:'hrvidwrap'},vid,h('small',{},'蓋好會變整片紅')),big,h('span',{class:'hrunit'},'下／分')),cv,msg,go,swBtn,manualBtn,
+    h('p',{class:'hint'},'iPhone 的瀏覽器不能開閃光燈，請在明亮的地方量。量不到可以按「換鏡頭」，或改用手動量脈搏。'));
   const obs=new MutationObserver(()=>{if(document.getElementById('sheet').hidden){stop();obs.disconnect();}});obs.observe(document.getElementById('sheet'),{attributes:true});
+}
+function hrManual(ctxSel,save){let iv=0,left=15;const unit=h('span',{class:'hrunit'},'秒'),clock=h('div',{class:'hrbig num'},'15'),msg=h('p',{class:'hrmsg'},'用食指和中指輕按手腕內側（大拇指那一側）或脖子側邊，找到脈搏跳動。準備好再按開始。');
+  const inp=h('input',{type:'number',inputmode:'numeric',min:5,max:60,placeholder:'數到幾下？'});const ctrl=h('div',{});
+  const done=()=>{const n=+inp.value;if(!(n>=6&&n<=55)){showToast('請輸入 15 秒內數到的次數（6～55）');return;}const bpm=n*4;clock.textContent=bpm;unit.textContent='下／分';msg.textContent=`每分鐘約 ${bpm} 下（${ctxSel}，手動量測）`;save(bpm,'manual');ctrl.replaceChildren(btn('好了',closeSheet,'primary block'));};
+  const start=()=>{left=15;clock.textContent=left;msg.textContent='開始數！每跳一下數一下';beep(880,200);clearInterval(iv);
+    iv=setInterval(()=>{left--;clock.textContent=left;if(left<=3&&left>0)beep(660,90);if(left<=0){clearInterval(iv);beep(1046,500);say('停',true);clock.textContent='停';msg.textContent='時間到！輸入你數到幾下';ctrl.replaceChildren(h('label',{class:'field'},inp),btn('確定',done,'primary block'));setTimeout(()=>inp.focus(),100);}},1000);
+    ctrl.replaceChildren(h('p',{class:'hint'},'數到時間結束（15 秒）'));};
+  ctrl.replaceChildren(btn('開始 15 秒',start,'primary block bigbtn'));
+  openSheet('手動量脈搏',h('div',{class:'hrrow'},clock,unit),msg,ctrl,h('p',{class:'hint'},'15 秒數到的次數 × 4 = 每分鐘心跳。'));
+  const obs=new MutationObserver(()=>{if(document.getElementById('sheet').hidden){clearInterval(iv);obs.disconnect();}});obs.observe(document.getElementById('sheet'),{attributes:true});
 }
 function hrCompute(sm){if(sm.length<60)return 0;const s=sm.filter(x=>x.t-sm[0].t>2000);if(s.length<50)return 0;
   const dur=(s[s.length-1].t-s[0].t)/1000,fs=s.length/dur;const w=Math.max(3,Math.round(fs*0.75));
