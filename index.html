@@ -3254,6 +3254,7 @@ function phoneRender(into){
   const parts=[head];if(S.phase==='final')parts.push(h('div',{class:'timeup final'},'時間到！最後一輪，做完就結算'));else if(r===0||S.phase==='end')parts.push(h('div',{class:'timeup'},'遊戲結束！看大螢幕頒獎'));
   if(S.brk&&brkLeft()>0)parts.push(h('div',{class:'brkbar'},'補水休息中，還有 ',h('span',{class:'num brkclock'},fmtT(brkLeft()).replace(/^0:/,'')),'，休息結束再擲骰'));
   const banners=!into&&!online&&connNote?[h('div',{class:'banner'},connNote)]:[];
+  if(RPE_CARD&&(tab==='home'||!tab))banners.push(RPE_CARD);
   if(p&&p.backNote)banners.push(h('div',{class:'backnote'},h('b',{},'歡迎回來'),h('p',{},p.backNote),btn('我已經走到這一格了',()=>act({type:'ackBack'}),'primary block')));
   if(!into&&wakeOK===false&&!ME.wakeTipDone)banners.push(h('div',{class:'banner slim'},h('span',{},'螢幕暗掉沒關係，打開會自動接回'),h('button',{class:'xbtn','aria-label':'關閉提示',onclick:()=>{ME.wakeTipDone=true;lsSet(ME_KEY,ME);render();}},'✕')));
   if(!into&&S&&S.phase!=='lobby'&&(S.ver||0)!==APP_VER)banners.push(h('div',{class:'banner slim warn'},h('span',{},(S.ver||0)<APP_VER?'大螢幕是舊版，部分功能不能用：請在大螢幕的電腦按 F5 重新整理（會自動接回遊戲）':'手機是舊版：請重新整理這個網頁'),(S.ver||0)>APP_VER?h('button',{class:'xbtn','aria-label':'重新整理',onclick:()=>location.reload()},'↻'):null));
@@ -3688,7 +3689,14 @@ function rpeInline(){if(!hOn()||Date.now()-RPE_AT<45000)return null;RPE_AT=Date.
     h('div',{class:'rpegrid'},RPE_LBL.map((l,i)=>h('button',{class:'rpe r'+i,onclick:()=>{L.rpe.push({v:i,at:Date.now(),t:ex?ex.t:''});hSave();
       box.replaceChildren(h('b',{},`已記錄：${i} 分・${RPE_LBL[i]}`));if(i>=9){showToast('先停下來休息、喝水。不舒服請馬上告訴主持人。',8000);say('先休息一下，喝口水',true);}}},h('span',{class:'num'},i),h('small',{},l)))));
   return box;}
-function rpeMaybe(){const sh=document.getElementById('sheet');if(!RPE_PENDING||!hOn())return;if(sh&&!sh.hidden)return;if(document.querySelector('#refov,#texov,#liveov,.celebrate'))return;RPE_PENDING=false;rpeAsk();}
+let RPE_CARD=null;
+function rpeMaybe(){if(!RPE_PENDING||!hOn()||RPE_CARD)return;if(Date.now()-RPE_AT<45000){RPE_PENDING=false;return;}RPE_PENDING=false;RPE_AT=Date.now();
+  const L=hLoad(),ex=L.ex[L.ex.length-1];const done=()=>{RPE_CARD=null;render();};
+  RPE_CARD=h('div',{class:'rpeinline card',role:'group','aria-label':'運動後自評'},h('div',{class:'rpehead'},h('b',{},'剛剛有多喘？'),h('button',{class:'xbtn','aria-label':'略過',onclick:done},'✕')),
+    h('p',{class:'rpesub'},ex?ex.t:''),
+    h('div',{class:'rpegrid'},RPE_LBL.map((l,i)=>h('button',{class:'rpe r'+i,onclick:()=>{L.rpe.push({v:i,at:Date.now(),t:ex?ex.t:''});hSave();
+      if(i>=9){showToast('先停下來休息、喝水。不舒服請馬上告訴主持人。',8000);say('先休息一下，喝口水',true);}else showToast(`已記錄：${i} 分・${RPE_LBL[i]}`);done();}},h('span',{class:'num'},i),h('small',{},l)))));
+  render();}
 function rpeAsk(){if(!hOn()||document.getElementById('rpeov')||Date.now()-RPE_AT<45000)return;RPE_AT=Date.now();
   const L=hLoad(),ex=L.ex[L.ex.length-1];
   const close=()=>ov.remove();
