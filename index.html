@@ -1271,6 +1271,20 @@ body.isbig #sheet::-webkit-scrollbar-thumb{background:#000;border:3px solid #fff
 nav.tabs button{font-size:14px!important;padding:0 2px}
 .wizsub2{margin:18px 0 6px;font-size:18px}.hostnote{font-size:14px;line-height:1.6}
 .rpeinline{margin:10px 0;padding:10px;border:2px solid #000;border-top:6px solid #1F9D55;background:#fff}.rpeinline>b{display:block;margin-bottom:8px}
+/* ===== 暖身測試 ===== */
+.panel.warm{border-left:8px solid #1F9D55}
+.warmlist{display:grid;gap:8px;margin:10px 0}
+.warmitem{display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:10px;padding:10px;border:2px solid #000;background:#fff}
+.warmitem.ok{background:#E6F6EA}.warmitem.skip{background:#F2F3F5}
+.warmno{width:36px;height:36px;display:flex;align-items:center;justify-content:center;background:#000;color:#FFC21A;font-size:20px}
+.warmitem.ok .warmno{background:#1F9D55;color:#fff}
+.warmtxt b{display:block;font-size:16px}.warmtxt small{font-size:13px;line-height:1.35;color:#000}
+.warmitem .btn{min-height:44px;font-size:15px;padding:0 14px;white-space:nowrap}
+.lbwarm{display:flex;gap:3px;justify-content:center;margin-top:3px}
+.lbwarm i{width:12px;height:12px;border:2px solid #000;background:#fff}
+.lbwarm i.ok{background:#1F9D55;border-color:#1F9D55}.lbwarm i.skip{background:#AEB6C0;border-color:#AEB6C0}
+.lbwarmsum{margin:4px 0 12px;padding:8px 12px;border:2px solid #000;border-left:8px solid #1F9D55;background:#fff;font-size:20px}
+.lbwarmkey{display:block;font-size:14px;color:#3A414A;margin-top:2px}
 </style>
 </head>
 <body>
@@ -1888,6 +1902,7 @@ function hostAct(pid,a){
       if(who.id!==p.id)throw new Error(`要由 ${who.name} 按開始`);
       if(!L.start){L.start=nowS()+3500;try{L.nMax=Math.max(1,...liveGroups(L).map(g=>g.n));}catch(e){}}
       return {id:L.id,start:L.start};}
+    case 'warm':{if(['scan','step','hr','ex'].includes(a.k)){p.warm=p.warm||{};p.warm[a.k]=a.v===2?2:1;}return {};}
     case 'hsum':{const cl=(v,m)=>Math.max(0,Math.min(m,Math.round(+v||0)));p.hs={k:cl(a.k,20000),s:cl(a.s,200000),n:cl(a.n,2000)};return {};}
     case 'texArrive':{const t=S.tex;if(!t||t.team!==p.team||t.by===p.id)throw new Error('現在沒有你們隊的集合');
       if(!t.gather)throw new Error('這次不用集合，在原地一起做就好');
@@ -2510,15 +2525,16 @@ let lobbySlide=0;setInterval(()=>{if(role==='host'&&S&&S.phase==='lobby'){lobbyS
 function lobbyRender(){
   const ps=Object.values(S.players);
   const teams=S.cfg.teams.map(t=>h('div',{class:'lbteam',style:'--tc:'+t.color},h('div',{class:'lbteamname'},t.name,h('span',{class:'num'},ps.filter(p=>p.team===t.id).length)),
-    h('div',{class:'lbfaces'},ps.filter(p=>p.team===t.id).map(p=>h('div',{class:'lbp'},face(p),h('span',{},p.name+(p.bot?'（電腦）':'')))))));
+    h('div',{class:'lbfaces'},ps.filter(p=>p.team===t.id).map(p=>h('div',{class:'lbp'},face(p),h('span',{},p.name+(p.bot?'（電腦）':'')),p.bot?null:h('span',{class:'lbwarm','aria-label':'暖身測試'},['scan','step','hr','ex'].map(k=>h('i',{class:(p.warm&&p.warm[k])===1?'ok':(p.warm&&p.warm[k])===2?'skip':''}))))))));
+  const humans=ps.filter(p=>!p.bot),warmAll=humans.filter(p=>p.warm&&['scan','step','hr','ex'].every(k=>p.warm[k])).length;
   const sl=INTRO[lobbySlide],art=h('div',{class:'introart'});if(sl.img)art.innerHTML=sl.img();
   screen(h('div',{class:'lobby'},
     h('div',{class:'lbhead'},h('div',{class:'brand'},'運動大富翁・全台領地爭霸'),h('div',{class:'conn'+(online?'':' off')},h('i'),online?'雲端連線':(connNote||'連線中…'))),
     (cloudFail||(!db&&!SIMMODE))?h('div',{class:'cloudwarn'},h('b',{},'雲端沒有連上，手機無法加入'),h('span',{},cloudFail||connNote||'正在連線…'),btn('重新連線',()=>{cloudFail='';cloudP=null;startHostCloud(false);},'primary')):null,
     h('div',{class:'lbbody'},
       h('section',{class:'lbjoin'},h('h2',{},'用手機加入'),h('div',{class:'lbqr',id:'lbqr'}),h('div',{class:'num lbcode'},S.code),
-        h('ol',{class:'lbsteps'},h('li',{},'手機相機掃描 QR 碼'),h('li',{},'輸入名字、拍大頭照'),h('li',{},'選隊伍和角色'))),
-      h('section',{class:'lbmid'},h('h2',{},`已加入 ${ps.length} 人`),h('div',{class:'lbteams'},teams),
+        h('ol',{class:'lbsteps'},h('li',{},'手機相機掃描 QR 碼'),h('li',{},'輸入名字、拍大頭照'),h('li',{},'選隊伍和角色'),h('li',{},'在手機做暖身測試（掃描・計步・心跳・暖身運動）'))),
+      h('section',{class:'lbmid'},h('h2',{},`已加入 ${ps.length} 人`),humans.length?h('div',{class:'lbwarmsum'},h('b',{},'暖身測試'),` 完成 ${warmAll}／${humans.length} 人`,h('span',{class:'lbwarmkey'},'四格依序：掃描・計步・心跳・暖身運動')):null,h('div',{class:'lbteams'},teams),
         h('div',{class:'lbctrl'},btn(ps.length?`開始遊戲（${Math.round(S.timer.dur/60000)} 分鐘）`:'等待玩家加入…',()=>rulesBig(true),'primary bigbtn',!ps.length),btn('設定',hostSettings))),
       h('section',{class:'lbrules'},h('div',{class:'introstep num'},`玩法 ${lobbySlide+1}／${INTRO.length}`),h('h2',{},sl.t),sl.img?art:null,h('p',{},typeof sl.d==='function'?sl.d():sl.d)))));
   const q=document.getElementById('lbqr');if(q)q.innerHTML=qrSvg(joinLink());
@@ -3138,8 +3154,8 @@ function lobbyPhone(p){
   const ok=k=>h('span',{class:'chk'},'✓');
   return h('div',{class:'panel'},h('h2',{class:'ptitle'},'準備完成，等待開始'),illus('trophy','lobby'),
     h('ul',{class:'checklist'},h('li',{},ok(),PHOTOS[p.id]?'已拍大頭照':'大頭照（可在設定補拍）'),h('li',{},ok(),`隊伍：${teamById(p.team).name}`),h('li',{},ok(),`角色：${ROLES[p.role].n}【${ROLES[p.role].s}】`)),
-    h('p',{class:'taskline'},'大螢幕按下「開始遊戲」後，手機會告訴你第幾批出發。等待時可以先看玩法。'),
-    btn('看玩法說明',()=>introSheet(0),'primary block'),
+    h('p',{class:'taskline'},'大螢幕按下「開始遊戲」後，手機會告訴你第幾批出發。'),
+    btn('看玩法說明',()=>introSheet(0),'block'),
     h('p',{class:'hint'},`目前已加入 ${Object.keys(S.players).length} 人`));
 }
 function wavePanel(p){const left=Math.max(0,Math.ceil((p.startAt-nowS())/1000));
@@ -3262,7 +3278,7 @@ function phoneRender(into){
   if(!p||tab==='join'){parts.push(h('div',{},...banners),teamRoleForm());put(...parts);return;}
   let body;
   if(tab==='home'){let panel;
-    if(S.phase==='lobby'){body=h('main',{class:'phone'},...banners,meCard(p),lobbyPhone(p));}
+    if(S.phase==='lobby'){body=h('main',{class:'phone'},...banners,meCard(p),hOn()?warmPanel():null,lobbyPhone(p));}
     else if(p.startAt&&nowS()<p.startAt){body=h('main',{class:'phone'},...banners,meCard(p),wavePanel(p));}
     else{const r=myRef();
     if(p.bankrupt&&!ROLLING)panel=bankruptPanel(p);else if(ROLLING)panel=rollShow();else if(r)panel=refWaitPanel(r);else if(p.card)panel=cardPanel(p);else if(p.pend)panel=pendPanel(p);else if(p.ev)panel=evPanel(p);else if(turnMode()&&!isTurn(p))panel=waitTurnPanel(p);else if(p.stops>0)panel=stopPanel(p);else panel=dicePanel(p);
@@ -3722,7 +3738,7 @@ function stepStart(){if(STEP.on||!hOn()||!hLoad().stepOn||typeof window.DeviceMo
 function stepStop(){window.removeEventListener('devicemotion',onMotion);STEP.on=false;hSave();}
 async function stepEnable(){const ok=await stepPerm();const L=hLoad();L.motionOK=ok;L.stepOn=ok;hSave(false);if(ok){stepStart();showToast('計步已開啟：走路時手機放口袋或拿在手上');}else showToast('沒有允許動作感應，無法計步；可以到手機設定開啟');render();}
 /* 4. 鏡頭量心跳（光學脈搏，僅供參考） */
-function hrSheet(){
+function hrSheet(opt){opt=opt||{};
   const vid=h('video',{playsinline:'',muted:'',class:'hrvid'});vid.muted=true;
   const cv=h('canvas',{width:300,height:90,class:'hrwave'}),big=h('div',{class:'hrbig num'},'--'),msg=h('p',{class:'hrmsg'},'手指輕輕蓋住手機背面的鏡頭（和閃光燈），不要壓太用力，保持不動 20 秒。');
   let ctxSel='休息';const seg=h('div',{class:'seg'},['休息','運動後'].map(v=>{const b=h('button',{class:'btn','aria-pressed':String(v===ctxSel),onclick:()=>{ctxSel=v;seg.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));}},v);return b;}));
@@ -3734,7 +3750,7 @@ function hrSheet(){
   const finish=()=>{stop();const bpm=hrCompute(samples);
     if(!bpm){big.textContent='--';msg.textContent='量測不穩定：請確認手指完全蓋住鏡頭、不要移動，再試一次。光線太強的戶外可以用身體遮一下。';go.textContent='再量一次';go.disabled=false;return;}
     big.textContent=bpm;msg.textContent=`量到每分鐘約 ${bpm} 下（${ctxSel}）。光學量測僅供參考，不是醫療用途。`;
-    const L=hLoad();L.hr.push({v:bpm,at:Date.now(),c:ctxSel});hSave();go.textContent='再量一次';go.disabled=false;
+    const L=hLoad();L.hr.push({v:bpm,at:Date.now(),c:ctxSel});hSave();go.textContent='再量一次';go.disabled=false;if(opt.onSave)opt.onSave(bpm);
     if(bpm>=180)showToast('心跳偏快，請先坐下休息、喝水。不舒服請告訴主持人。',8000);};
   const tick=()=>{if(!stream)return;sx.drawImage(vid,0,0,40,30);const d=sx.getImageData(0,0,40,30).data;let r=0,gg=0;for(let i=0;i<d.length;i+=4){r+=d[i];gg+=d[i+1];}r/=d.length/4;gg/=d.length/4;
     const t=performance.now(),el=(t-t0)/1000;const covered=r>60&&r>gg*1.4;
@@ -3803,6 +3819,40 @@ function healthConsentBox(st,upd){
 function healthApplyConsent(st){const L=hLoad();L.ok=true;L.kg=st.kg||L.kg||0;L.stepOn=st.step!==false;hSave(false);
   if(L.stepOn){if(motionNeedsPerm()){DeviceMotionEvent.requestPermission().then(r=>{L.motionOK=r==='granted';if(!L.motionOK)L.stepOn=false;hSave(false);stepStart();}).catch(()=>{L.stepOn=false;hSave(false);});}else stepStart();}}
 function healthConsent(done){const st={};return h('div',{},healthConsentBox(st),btn('我知道了，開始記錄',()=>{healthApplyConsent(st);done();},'primary block'));}
+
+/* ===== 暖身測試：開始前把每支手機的相機、計步、心跳、運動流程都測一次 ===== */
+const WARM=[['scan','掃描 QR 碼','掃起點（MAP 01）的格子卡，確認相機可以用'],['step','計步測試','走 20 步，看看手機數得準不準'],['hr','量安靜心跳','手指蓋住鏡頭量 22 秒，當作今天的基準'],['ex','暖身運動','開合跳 10 下，順便試試計數和自評']];
+function warmDone(k,v){const L=hLoad();L.warm=L.warm||{};L.warm[k]=v||1;hSave(false);actQuiet({type:'warm',k,v:v||1});render();}
+function warmState(){const L=hLoad();return L.warm||{};}
+function warmRun(k){
+  if(k==='scan')startScan({target:'01',onHit:()=>{showToast('掃描成功！相機沒問題');warmDone('scan');}});
+  else if(k==='step')stepTestSheet();
+  else if(k==='hr')hrSheet({onSave:()=>{warmDone('hr');}});
+  else if(k==='ex')drillSheet('暖身運動','開合跳 10 下',[['完成了',()=>{closeSheet();warmDone('ex');showToast('暖身完成！');},'primary block']],[],{noScale:true,noTeam:true});
+}
+function warmPanel(){const W=warmState(),n=WARM.filter(([k])=>W[k]).length;
+  return h('div',{class:'panel warm'},h('h2',{class:'ptitle'},`暖身測試 ${n}／${WARM.length}`),
+    h('p',{class:'taskline'},'等開始的時間，把手機功能都試一次，正式開始就不會卡住。'),
+    h('div',{class:'warmlist'},WARM.map(([k,t,d],i)=>{const v=W[k];
+      return h('div',{class:'warmitem'+(v===1?' ok':v===2?' skip':'')},h('span',{class:'warmno num'},v===1?'✓':v===2?'–':i+1),
+        h('div',{class:'warmtxt'},h('b',{},t),h('small',{},v===2?'已跳過（可以再試）':d)),
+        btn(v===1?'再測一次':'開始',()=>warmRun(k),v===1?'':'primary'));})),
+    h('button',{class:'linkbtn',onclick:()=>{const W2=warmState();WARM.forEach(([k])=>{if(!W2[k])warmDone(k,2);});}},'沒做完的先跳過'));
+}
+function stepTestSheet(){const L=hLoad();const motion=typeof window.DeviceMotionEvent!=='undefined';
+  const cnt=h('div',{class:'hrbig num'},'0'),msg=h('p',{class:'hrmsg'},'手機放口袋或拿在手上，按開始後正常走 20 步。');let s0=null,iv=0;
+  const ctrl=h('div',{});
+  const finish=()=>{clearInterval(iv);const n=L.steps-s0;const off=Math.abs(n-20);
+    msg.textContent=off<=4?`手機數到 ${n} 步，很準！`:n===0?'手機沒有數到步數：請確認有允許「動作與方向」，或把手機拿穩再走一次。':`手機數到 ${n} 步，和 20 步差 ${off} 步。計步只供參考，放口袋通常比較準。`;
+    ctrl.replaceChildren(btn('再測一次',start,'block'),btn('好了',()=>{closeSheet();},'primary block'));warmDone('step',n>0?1:2);};
+  const start=()=>{s0=L.steps;cnt.textContent='0';msg.textContent='現在開始走，邊走邊數到 20 步';clearInterval(iv);iv=setInterval(()=>{cnt.textContent=L.steps-s0;},250);
+    ctrl.replaceChildren(btn('我走完 20 步了',finish,'primary block bigbtn'));};
+  if(!motion){msg.textContent='這支手機或瀏覽器不支援動作感應，沒辦法計步。其他功能都可以正常玩。';ctrl.replaceChildren(btn('知道了',()=>{closeSheet();warmDone('step',2);},'primary block'));}
+  else if(!L.stepOn||(motionNeedsPerm()&&!L.motionOK)){ctrl.replaceChildren(btn('允許動作感應並開始',async()=>{await stepEnable();if(hLoad().stepOn){stepStart();start();}},'primary block bigbtn'));}
+  else{stepStart();ctrl.replaceChildren(btn('開始走 20 步',start,'primary block bigbtn'));}
+  openSheet('計步測試',h('div',{class:'hrrow'},cnt,h('span',{class:'hrunit'},'步')),msg,ctrl);
+  const obs=new MutationObserver(()=>{if(document.getElementById('sheet').hidden){clearInterval(iv);obs.disconnect();}});obs.observe(document.getElementById('sheet'),{attributes:true});
+}
 
 /* ===== buildings: 空地 → 小木屋 → 四合院 → 別墅豪宅 ===== */
 function bldSvg(lvl){
